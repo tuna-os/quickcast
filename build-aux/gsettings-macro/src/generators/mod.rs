@@ -4,7 +4,7 @@ mod string;
 
 use heck::ToSnakeCase;
 use proc_macro2::Span;
-use proc_macro_error::abort_call_site;
+use proc_macro_error2::abort_call_site;
 use quote::{format_ident, quote};
 use std::collections::{HashMap, HashSet};
 use syn::Ident;
