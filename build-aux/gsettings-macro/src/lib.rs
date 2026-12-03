@@ -6,7 +6,7 @@ mod generators;
 mod schema;
 
 use deluxe::SpannedValue;
-use proc_macro_error::{abort, emit_call_site_error, emit_error, emit_warning, proc_macro_error};
+use proc_macro_error2::{abort, emit_call_site_error, emit_error, emit_warning, proc_macro_error};
 use quote::{quote, ToTokens};
 use syn::{
     parse::{Parse, ParseStream},
