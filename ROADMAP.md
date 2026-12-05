@@ -11,8 +11,8 @@ account or upload service.
 
 ## Current Status
 
-Quickcast is available from the TunaOS Flatpak remote for x86_64 on the GNOME 50
-runtime. The repository has no tagged GitHub release yet. CI builds the Flatpak
+Quickcast builds as a Flatpak for x86_64 on the GNOME 50 runtime. TunaOS no
+longer uses its `tuna-os` Flatpak remote; a FlatPark listing is planned. The repository has no tagged GitHub release yet. CI builds the Flatpak
 and exercises synthetic screen, webcam, audio, video, and clipboard paths;
 interactive portal, hardware synchronization, and application-specific paste
 behavior still require manual testing.
