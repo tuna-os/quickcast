@@ -34,13 +34,16 @@ jobs:
     permissions:
       contents: write
       packages: write
-    uses: tuna-os/.github/.github/workflows/publish-flatpak.yml@4078f531ac74703f203bde835ef6c25e9321b97b # main # zizmor: ignore[ref-version-mismatch] pinned to a reviewed main commit; Renovate bumps the digest, so main may be ahead
+    uses: tuna-os/.github/.github/workflows/publish-flatpak.yml@daff24a06ffa233d22b1882cc3bf0ecf8ce73b4b # main # zizmor: ignore[ref-version-mismatch] pinned to a reviewed main commit; Renovate bumps the digest, so main may be ahead
     with:
       app-id: org.tunaos.Quickcast
       manifest-path: org.tunaos.Quickcast.json
       repo-name: tuna-os/quickcast
       archs: '["x86_64"]'
       attach-bundles: true
+      # `quickcast-<arch>.tar.gz`, the built /app tree, on the tag's release:
+      # FlatPark packages Quickcast from it (extra-data).
+      app-tarball: quickcast
       publish: ${{ needs.configuration.outputs.index-key == 'true' && (github.event_name != 'workflow_dispatch' || inputs.publish) }}
     secrets:
       # The docs deploy key the shared workflow pushes the central index with.
