@@ -148,11 +148,9 @@ modules:
 
 ## Publishing
 
-Tag releases as `v0.1.0`, etc., or dispatch **Publish Quickcast Flatpak**. The
-workflow calls the shared `tuna-os/.github` publisher, pushes
-`ghcr.io/tuna-os/quickcast`, and updates the served TunaOS Flatpak index. It passes
-the `FLATPAK_INDEX_DEPLOY_KEY` organization secret (a write deploy key on the central
-index repository, tuna-os/docs) to the shared publisher. When it is unavailable, the same shared workflow
-builds the artifacts and the fallback publishes GHCR and the release bundle;
-an authorized maintainer must then update the central index from the OCI artifact.
+Tag releases as `v0.1.0`, etc. The **Publish Quickcast Flatpak** workflow
+calls the shared `tuna-os/.github` publisher, which builds Quickcast and
+attaches the `.flatpak` bundle and `quickcast-x86_64.tar.gz` (the built `/app`
+tree) to the tag's release. FlatPark repackages that tarball. Nothing is
+pushed to GHCR or to the tuna-os Flatpak remote.
 CI on `main` builds and tests without publishing.
