@@ -5,9 +5,9 @@ use anyhow::Result;
 use crate::{
     application::Application,
     area_selector::AreaSelector,
+    capture::CaptureStream,
     pipeline::PipelineBuilder,
     profile::Profile,
-    screencast_portal::{SourceType, Stream},
     settings::{CaptureMode, Settings},
 };
 
@@ -16,7 +16,7 @@ pub(super) async fn build(
     settings: &Settings,
     profile: &Profile,
     raw_fd: RawFd,
-    streams: &[Stream],
+    streams: &[CaptureStream],
 ) -> Result<gst::Pipeline> {
     let mut pipeline_builder = PipelineBuilder::new(
         file_path,
@@ -40,9 +40,7 @@ pub(super) async fn build(
     // Compositing it again would duplicate the bubble. Window-only streams
     // exclude other windows, so feed the same camera frames to the encoder.
     if settings.record_camera()
-        && streams
-            .iter()
-            .any(|stream| stream.source_type() == Some(SourceType::WINDOW))
+        && streams.iter().any(|stream| stream.is_window)
     {
         pipeline_builder.camera(
             Application::get().window().camera_feed()?,

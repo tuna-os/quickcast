@@ -4,10 +4,9 @@ use gst::prelude::*;
 use std::{os::unix::io::RawFd, path::PathBuf};
 
 use crate::{
-    capture::{CaptureCrop, make_videosrc_bin},
+    capture::{CaptureCrop, CaptureStream, make_videosrc_bin},
     device::{self, DeviceClass},
     profile::Profile,
-    screencast_portal::Stream,
 };
 
 const AUDIO_SAMPLE_RATE: i32 = 48_000;
@@ -19,7 +18,7 @@ pub struct PipelineBuilder {
     framerate: gst::Fraction,
     profile: Profile,
     fd: RawFd,
-    streams: Vec<Stream>,
+    streams: Vec<CaptureStream>,
     record_desktop_audio: bool,
     record_microphone: bool,
     camera: Option<(crate::camera::CameraFeed, u32)>,
@@ -32,7 +31,7 @@ impl PipelineBuilder {
         framerate: gst::Fraction,
         profile: Profile,
         fd: RawFd,
-        streams: Vec<Stream>,
+        streams: Vec<CaptureStream>,
     ) -> Self {
         Self {
             file_path,

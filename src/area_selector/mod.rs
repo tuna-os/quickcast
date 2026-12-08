@@ -17,8 +17,7 @@ use self::view_port::ViewPort;
 use crate::{
     application::Application,
     cancelled::Cancelled,
-    capture::{self, CaptureCrop},
-    screencast_portal::Stream,
+    capture::{self, CaptureCrop, CaptureStream},
 };
 
 const PREVIEW_FRAMERATE: gst::Fraction = gst::Fraction::from_integer(60);
@@ -183,7 +182,7 @@ glib::wrapper! {
 impl AreaSelector {
     pub async fn select(
         fd: RawFd,
-        streams: &[Stream],
+        streams: &[CaptureStream],
         parent: &impl IsA<gtk::Window>,
     ) -> Result<CaptureCrop> {
         let this: Self = glib::Object::builder()

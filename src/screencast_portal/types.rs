@@ -39,8 +39,6 @@ type StreamVariantType = (u32, VariantDict);
 #[derive(Debug, Clone)]
 pub struct Stream {
     node_id: u32,
-    id: Option<String>,
-    position: Option<(i32, i32)>,
     size: Option<(i32, i32)>,
     source_type: Option<SourceType>,
 }
@@ -48,14 +46,6 @@ pub struct Stream {
 impl Stream {
     pub fn node_id(&self) -> u32 {
         self.node_id
-    }
-
-    pub fn id(&self) -> Option<&str> {
-        self.id.as_deref()
-    }
-
-    pub fn position(&self) -> Option<(i32, i32)> {
-        self.position
     }
 
     pub fn size(&self) -> Option<(i32, i32)> {
@@ -78,8 +68,6 @@ impl FromVariant for Stream {
         let (node_id, props) = variant.get::<StreamVariantType>()?;
         Some(Self {
             node_id,
-            id: props.get_flatten("id").ok(),
-            position: props.get_flatten("position").ok(),
             size: props.get_flatten("size").ok(),
             source_type: props
                 .get_flatten::<u32>("source_type")
@@ -108,8 +96,6 @@ mod tests {
 
         let stream = variant.get::<Stream>().unwrap();
         assert_eq!(stream.node_id(), 63);
-        assert_eq!(stream.id(), Some("0"));
-        assert_eq!(stream.position(), Some((2, 2)));
         assert_eq!(stream.size(), Some((1680, 1050)));
         assert_eq!(stream.source_type(), Some(SourceType::MONITOR));
     }
@@ -121,8 +107,6 @@ mod tests {
 
         let stream = variant.get::<Stream>().unwrap();
         assert_eq!(stream.node_id(), 63);
-        assert_eq!(stream.id(), None);
-        assert_eq!(stream.position(), None);
         assert_eq!(stream.size(), None);
         assert_eq!(stream.source_type(), None);
     }
