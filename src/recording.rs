@@ -21,7 +21,6 @@ use crate::{
     experimental::Feature,
     help::ContextWithHelp,
     i18n::gettext_f,
-    screencast_portal::{CursorMode, PersistMode, Session, SourceType},
     settings::Settings,
     timer::Timer,
 };
@@ -84,7 +83,7 @@ mod imp {
         pub(super) estimated_final_duration: Cell<Option<gst::ClockTime>>,
 
         pub(super) timer: RefCell<Option<Timer>>,
-        pub(super) session: RefCell<Option<Session>>,
+        pub(super) session: RefCell<Option<portal_session::CaptureSession>>,
         pub(super) duration_source_id: RefCell<Option<glib::SourceId>>,
         pub(super) pipeline: OnceCell<gst::Pipeline>,
         pub(super) bus_watch_guard: RefCell<Option<BusWatchGuard>>,
@@ -163,19 +162,12 @@ impl Recording {
         let restore_token = settings.screencast_restore_token();
         settings.reset_screencast_restore_token();
         let (screencast_session, streams, restore_token, fd) = portal_session::start(
-            if settings.show_pointer() {
-                CursorMode::EMBEDDED
-            } else {
-                CursorMode::HIDDEN
+            portal_session::SourceRequest {
+                show_pointer: settings.show_pointer(),
+                include_windows: Feature::WindowRecording.is_enabled(),
+                multiple_sources: Feature::MultipleVideoSources.is_enabled(),
+                restore_token: Some(&restore_token),
             },
-            if Feature::WindowRecording.is_enabled() {
-                SourceType::MONITOR | SourceType::WINDOW
-            } else {
-                SourceType::MONITOR
-            },
-            Feature::MultipleVideoSources.is_enabled(),
-            Some(&restore_token),
-            PersistMode::Persistent,
             parent,
         )
         .await

@@ -9,7 +9,19 @@ use anyhow::{Context, Result, bail};
 use gst::prelude::*;
 use gtk::graphene::Rect;
 
-use crate::screencast_portal::Stream;
+
+/// One video stream the capture backend handed over: the `PipeWire` node to
+/// read and what it shows. Callers use this instead of the portal's own
+/// stream type, so only `recording/portal_session.rs` knows the portal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CaptureStream {
+    /// `PipeWire` node id of the stream.
+    pub node_id: u32,
+    /// Size of the stream in pixels, if the backend reported it.
+    pub size: Option<(i32, i32)>,
+    /// Whether the stream shows a single window rather than a monitor.
+    pub is_window: bool,
+}
 
 /// Pixels removed from each edge of a captured stream.
 ///
@@ -115,7 +127,7 @@ fn make_videoflip() -> Result<gst::Element> {
 /// pipewiresrcn -> videoflip -> |
 pub fn make_videosrc_bin(
     fd: RawFd,
-    streams: &[Stream],
+    streams: &[CaptureStream],
     framerate: gst::Fraction,
 ) -> Result<gst::Bin> {
     // TODO Create a bin that hotswaps compositor depending whether gl is supported or not.
@@ -139,7 +151,7 @@ pub fn make_videosrc_bin(
     match streams {
         [] => bail!("No streams provided"),
         [stream] => {
-            let pipewiresrc = make_pipewiresrc(fd, &stream.node_id().to_string())?;
+            let pipewiresrc = make_pipewiresrc(fd, &stream.node_id.to_string())?;
             let videoflip = make_videoflip()?;
             bin.add_many([&pipewiresrc, &videoflip])?;
             gst::Element::link_many([&pipewiresrc, &videoflip, &videorate])?;
@@ -151,7 +163,7 @@ pub fn make_videosrc_bin(
 
             let mut last_pos = 0;
             for stream in streams {
-                let pipewiresrc = make_pipewiresrc(fd, &stream.node_id().to_string())?;
+                let pipewiresrc = make_pipewiresrc(fd, &stream.node_id.to_string())?;
                 let videoflip = make_videoflip()?;
                 bin.add_many([&pipewiresrc, &videoflip])?;
                 pipewiresrc.link(&videoflip)?;
@@ -165,7 +177,7 @@ pub fn make_videosrc_bin(
                     .unwrap()
                     .link(&compositor_sink_pad)?;
 
-                let (stream_width, _) = stream.size().unwrap();
+                let (stream_width, _) = stream.size.unwrap();
                 last_pos += stream_width;
             }
         }
@@ -271,6 +283,43 @@ mod test {
             !include_str!("pipeline.rs").contains("area_selector"),
             "src/pipeline.rs uses the area selector module"
         );
+    }
+
+    /// Only `recording/portal_session.rs` talks to the screencast portal.
+    /// Everything else works with `CaptureStream` and the session it returns,
+    /// so a change to the portal's D-Bus types stays inside that adapter.
+    #[test]
+    fn only_portal_session_uses_screencast_portal() {
+        for (file, source) in [
+            ("application.rs", include_str!("application.rs")),
+            ("area_selector/mod.rs", include_str!("area_selector/mod.rs")),
+            (
+                "area_selector/view_port.rs",
+                include_str!("area_selector/view_port.rs"),
+            ),
+            ("bubble.rs", include_str!("bubble.rs")),
+            ("camera.rs", include_str!("camera.rs")),
+            ("capture.rs", include_str!("capture.rs")),
+            ("pipeline.rs", include_str!("pipeline.rs")),
+            ("recording.rs", include_str!("recording.rs")),
+            ("recording/delay.rs", include_str!("recording/delay.rs")),
+            (
+                "recording/pipeline_monitor.rs",
+                include_str!("recording/pipeline_monitor.rs"),
+            ),
+            (
+                "recording/pipeline_runner.rs",
+                include_str!("recording/pipeline_runner.rs"),
+            ),
+            ("settings.rs", include_str!("settings.rs")),
+            ("window/mod.rs", include_str!("window/mod.rs")),
+        ] {
+            let code = source.split("#[cfg(test)]").next().unwrap();
+            assert!(
+                !code.contains("screencast_portal"),
+                "src/{file} uses the screencast_portal module"
+            );
+        }
     }
 
     /// The recording side (this module, the pipeline builder and the camera
