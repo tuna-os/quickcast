@@ -1,4 +1,5 @@
 mod progress_icon;
+mod recording_session;
 mod toggle_button;
 
 use adw::{prelude::*, subclass::prelude::*};
@@ -11,7 +12,9 @@ use gtk::{
 
 use std::cell::RefCell;
 
-use self::{progress_icon::ProgressIcon, toggle_button::ToggleButton};
+use self::{
+    progress_icon::ProgressIcon, recording_session::RecordingSession, toggle_button::ToggleButton,
+};
 use crate::{
     Application,
     cancelled::Cancelled,
@@ -62,7 +65,7 @@ mod imp {
         pub(super) copy_status: gtk::Label,
 
         pub(super) inhibit_cookie: RefCell<Option<u32>>,
-        pub(super) recording: RefCell<Option<(Recording, Vec<glib::SignalHandlerId>)>>,
+        pub(super) recording: RecordingSession,
     }
 
     #[glib::object_subclass]
@@ -365,18 +368,7 @@ impl Window {
 
     /// Returns `true` if the window is busy with a recording.
     pub fn is_busy(&self) -> bool {
-        self.imp()
-            .recording
-            .borrow()
-            .as_ref()
-            .is_some_and(|(recording, _)| {
-                matches!(
-                    recording.state(),
-                    RecordingState::Recording
-                        | RecordingState::Paused
-                        | RecordingState::Flushing { .. }
-                )
-            })
+        self.imp().recording.is_busy()
     }
 
     /// Returns `Proceed` if the user wants to proceed with the quit operation.
@@ -389,13 +381,7 @@ impl Window {
             "quit confirmation dialog must only be presented when busy"
         );
 
-        let body_text = match self
-            .imp()
-            .recording
-            .borrow()
-            .as_ref()
-            .map(|(recording, _)| recording.state())
-        {
+        let body_text = match self.imp().recording.state() {
             Some(RecordingState::Recording) | Some(RecordingState::Paused) => gettext(
                 "A recording is currently in progress. Quitting immediately may cause the recording to be unplayable. Please stop the recording before quitting.",
             ),
@@ -535,8 +521,7 @@ impl Window {
     async fn toggle_record(&self) {
         let imp = self.imp();
 
-        if let Some((ref recording, _)) = *imp.recording.borrow() {
-            recording.stop();
+        if imp.recording.stop() {
             return;
         }
 
@@ -566,8 +551,7 @@ impl Window {
                 }
             )),
         ];
-        imp.recording
-            .replace(Some((recording.clone(), handler_ids)));
+        imp.recording.set(recording.clone(), handler_ids);
 
         self.update_inhibit();
 
@@ -577,25 +561,11 @@ impl Window {
     }
 
     fn toggle_pause(&self) -> Result<()> {
-        let imp = self.imp();
-
-        if let Some((ref recording, _)) = *imp.recording.borrow() {
-            if matches!(recording.state(), RecordingState::Paused) {
-                recording.resume()?;
-            } else {
-                recording.pause()?;
-            };
-        }
-
-        Ok(())
+        self.imp().recording.toggle_pause()
     }
 
     fn cancel_record(&self) {
-        let imp = self.imp();
-
-        if let Some((ref recording, _)) = *imp.recording.borrow() {
-            recording.cancel();
-        }
+        self.imp().recording.cancel();
     }
 
     fn handle_recording_finished(
@@ -649,11 +619,7 @@ impl Window {
             }
         }
 
-        if let Some((recording, handler_ids)) = self.imp().recording.take() {
-            for handler_id in handler_ids {
-                recording.disconnect(handler_id);
-            }
-
+        if self.imp().recording.clear() {
             self.update_inhibit();
         } else {
             tracing::warn!("Recording finished but no stored recording");
@@ -687,11 +653,7 @@ impl Window {
 
         // TODO disregard ms granularity recording state change
 
-        let state = imp
-            .recording
-            .borrow()
-            .as_ref()
-            .map_or(RecordingState::Init, |(recording, _)| recording.state());
+        let state = imp.recording.state().unwrap_or(RecordingState::Init);
 
         match state {
             RecordingState::Init | RecordingState::Finished => {
