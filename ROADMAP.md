@@ -1,6 +1,6 @@
 # Quickcast Roadmap
 
-**Last updated**: 2026-12-03 | **Maintainer**: tuna-os maintainers
+**Last updated**: 2026-12-09 | **Maintainer**: tuna-os maintainers
 
 ## Mission
 
@@ -33,7 +33,7 @@ behavior still require manual testing.
 
 | Goal | Owner | Tracking | Status |
 |---|---|---|---|
-| Keep Flatpak export and central-index publication green | tuna-os maintainers | [#17](https://github.com/tuna-os/quickcast/issues/17) | ✅ Done |
+| Keep the Flatpak release path green (a tag attaches the bundle and the FlatPark tarball; [#113](https://github.com/tuna-os/quickcast/pull/113) retired central-index publication) | tuna-os maintainers | [#17](https://github.com/tuna-os/quickcast/issues/17) | ✅ Done |
 | Remove mutable workflow references from the release path | tuna-os maintainers | [#27](https://github.com/tuna-os/quickcast/issues/27) | ✅ Done |
 | Test recording lifecycle behavior independently of the UI | tuna-os maintainers | [#23](https://github.com/tuna-os/quickcast/issues/23) | ✅ Done ([#103](https://github.com/tuna-os/quickcast/pull/103)) |
 | Publish developer setup and contribution guidance | tuna-os maintainers | [#66](https://github.com/tuna-os/quickcast/issues/66) | ✅ Done |
@@ -49,7 +49,7 @@ portal and pipeline behavior testable without a physical desktop where possible.
 | Item | Issue | Priority | Effort |
 |---|---|---|---|
 | Window code couples presentation, state, and recording orchestration | None open ([#4](https://github.com/tuna-os/quickcast/issues/4) and [#20](https://github.com/tuna-os/quickcast/issues/20) were closed as duplicates in [#74](https://github.com/tuna-os/quickcast/issues/74)) | P1 | L |
-| Portal abstraction exposes D-Bus types to callers | [#22](https://github.com/tuna-os/quickcast/issues/22) | P2 | M |
+| Portal abstraction exposes D-Bus types to callers | None open: done in [#114](https://github.com/tuna-os/quickcast/pull/114) (closed [#22](https://github.com/tuna-os/quickcast/issues/22)); only `src/recording/portal_session.rs` imports `screencast_portal` | P2 | M |
 
 ## How to Contribute
 
