@@ -6,7 +6,6 @@ mod generators;
 mod schema;
 
 use deluxe::SpannedValue;
-use proc_macro_error2::{abort, emit_call_site_error, emit_error, emit_warning, proc_macro_error};
 use quote::{quote, ToTokens};
 use syn::{
     parse::{Parse, ParseStream},
@@ -22,7 +21,6 @@ use crate::{
 };
 
 // TODO:
-// * Replace proc-macro-error dep with syn::Result
 // * Decouple enum and flags generation from key generation, make them standalone
 // * Use `quote_spanned` where applicable for better error propagation on generated code
 // * Remove serde and deluxe dependencies (consider using quick-xml directly or xmlserde)
@@ -282,36 +280,59 @@ impl ToTokens for SettingsStruct {
 /// [`FromVariant`]: https://docs.rs/glib/latest/glib/variant/trait.FromVariant.html
 /// [`bitflags`]: https://docs.rs/bitflags/latest/bitflags/macro.bitflags.html
 #[proc_macro_attribute]
-#[proc_macro_error]
 pub fn gen_settings(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
+    // Diagnostics are accumulated and reported together as `compile_error!`s.
+    let mut errors: Vec<syn::Error> = Vec::new();
+    let result = expand(attr.into(), item.into(), &mut errors);
+    let mut output = proc_macro2::TokenStream::new();
+    match result {
+        Ok(expanded) if errors.is_empty() => output.extend(expanded),
+        Ok(_) => {}
+        Err(err) => errors.push(err),
+    }
+    output.extend(errors.iter().map(syn::Error::to_compile_error));
+    output.into()
+}
+
+fn expand(
+    attr: proc_macro2::TokenStream,
+    item: proc_macro2::TokenStream,
+    errors: &mut Vec<syn::Error>,
+) -> syn::Result<proc_macro2::TokenStream> {
     let GenSettings {
         file: file_attr,
         id: id_attr,
-    } = match deluxe::parse2(attr.into()) {
-        Ok(gen_settings) => gen_settings,
-        Err(err) => return err.to_compile_error().into(),
-    };
+    } = deluxe::parse2(attr)?;
     let file_attr_span = file_attr.span();
     let schema_file_path = SpannedValue::into_inner(file_attr);
 
     // Parse schema list
-    let schema_file = File::open(schema_file_path).unwrap_or_else(|err| {
-        abort!(file_attr_span, "failed to open schema file: {}", err);
-    });
-    let schema_list: SchemaList = quick_xml::de::from_reader(BufReader::new(schema_file))
-        .unwrap_or_else(|err| abort!(file_attr_span, "failed to parse schema file: {}", err));
+    let schema_file = File::open(schema_file_path).map_err(|err| {
+        syn::Error::new(file_attr_span, format!("failed to open schema file: {err}"))
+    })?;
+    let schema_list: SchemaList =
+        quick_xml::de::from_reader(BufReader::new(schema_file)).map_err(|err| {
+            syn::Error::new(
+                file_attr_span,
+                format!("failed to parse schema file: {err}"),
+            )
+        })?;
 
     // Get first schema
     let mut schemas = schema_list.schemas;
     if schemas.len() > 1 {
-        emit_warning!(file_attr_span, "this macro only supports a single schema");
+        // Stable proc macros cannot emit warnings, so this is an error.
+        errors.push(syn::Error::new(
+            file_attr_span,
+            "this macro only supports a single schema",
+        ));
     }
     let schema = schemas
         .pop()
-        .unwrap_or_else(|| abort!(file_attr_span, "schema file must have a single schema"));
+        .ok_or_else(|| syn::Error::new(file_attr_span, "schema file must have a single schema"))?;
 
     // Get schema id
     let schema_id = if let Some(id_attr) = id_attr {
@@ -319,10 +340,10 @@ pub fn gen_settings(
         let schema_id = SpannedValue::into_inner(id_attr);
 
         if schema.id != schema_id {
-            emit_error!(
+            errors.push(syn::Error::new(
                 id_attr_span,
-                "id does not match the one specified in the schema file"
-            );
+                "id does not match the one specified in the schema file",
+            ));
         }
 
         Some(schema_id)
@@ -330,18 +351,18 @@ pub fn gen_settings(
         None
     };
 
-    let settings_struct = syn::parse_macro_input!(item as SettingsStruct);
+    let settings_struct: SettingsStruct = syn::parse2(item)?;
 
     // Parse overrides
     let known_signatures = schema
         .keys
         .iter()
         .map(|key| {
-            key.signature().unwrap_or_else(|| {
-                abort!(file_attr_span, "expected one of `type`, `enum` or `flags` specified attribute on key `{}` in the schema", key.name);
+            key.signature().ok_or_else(|| {
+                syn::Error::new(file_attr_span, format!("expected one of `type`, `enum` or `flags` specified attribute on key `{}` in the schema", key.name))
             })
         })
-        .collect::<Vec<_>>();
+        .collect::<syn::Result<Vec<_>>>()?;
     let known_key_names = schema
         .keys
         .iter()
@@ -359,7 +380,7 @@ pub fn gen_settings(
             } = match deluxe::parse_attributes::<_, GenSettingsDefine>(attr) {
                 Ok(gen_settings) => gen_settings,
                 Err(err) => {
-                    emit_error!(attr.span(), err);
+                    errors.push(err);
                     continue;
                 }
             };
@@ -379,41 +400,43 @@ pub fn gen_settings(
             } = match deluxe::parse_attributes::<_, GenSettingsSkip>(attr) {
                 Ok(gen_settings) => gen_settings,
                 Err(err) => {
-                    emit_error!(attr.span(), err);
+                    errors.push(err);
                     continue;
                 }
             };
 
             (signature, key_name, OverrideType::Skip)
         } else {
-            emit_error!(
+            errors.push(syn::Error::new(
                 attr.span(),
-                "expected `#[gen_settings_define( .. )]` or `#[gen_settings_skip( .. )]`"
-            );
+                "expected `#[gen_settings_define( .. )]` or `#[gen_settings_skip( .. )]`",
+            ));
             continue;
         };
 
         match (signature, key_name) {
-            (Some(_), Some(_)) => {
-                emit_error!(
-                    attr.span(),
-                    "cannot specify both `signature` and `key_name`"
-                )
-            }
-            (None, None) => {
-                emit_error!(attr.span(), "must specify either `signature` or `key_name`")
-            }
+            (Some(_), Some(_)) => errors.push(syn::Error::new(
+                attr.span(),
+                "cannot specify both `signature` and `key_name`",
+            )),
+            (None, None) => errors.push(syn::Error::new(
+                attr.span(),
+                "must specify either `signature` or `key_name`",
+            )),
             (Some(signature), None) => {
                 let signature_span = signature.span();
                 let signature_str = SpannedValue::into_inner(signature);
                 let signature_type = SchemaKeySignature::Type(signature_str);
 
                 if !known_signatures.contains(&signature_type) {
-                    emit_error!(signature_span, "useless define for this signature");
+                    errors.push(syn::Error::new(
+                        signature_span,
+                        "useless define for this signature",
+                    ));
                 }
 
                 if signature_overrides.contains_key(&signature_type) {
-                    emit_error!(signature_span, "duplicate override");
+                    errors.push(syn::Error::new(signature_span, "duplicate override"));
                 }
 
                 signature_overrides.insert(signature_type, override_type);
@@ -423,11 +446,14 @@ pub fn gen_settings(
                 let key_name_str = SpannedValue::into_inner(key_name);
 
                 if !known_key_names.contains(&key_name_str.as_str()) {
-                    emit_error!(key_name_span, "key_name not found in the schema");
+                    errors.push(syn::Error::new(
+                        key_name_span,
+                        "key_name not found in the schema",
+                    ));
                 }
 
                 if key_name_overrides.contains_key(&key_name_str) {
-                    emit_error!(key_name_span, "duplicate override");
+                    errors.push(syn::Error::new(key_name_span, "duplicate override"));
                 }
 
                 key_name_overrides.insert(key_name_str, override_type);
@@ -455,10 +481,7 @@ pub fn gen_settings(
     let mut keys_token_stream = proc_macro2::TokenStream::new();
 
     for key in &schema.keys {
-        match key_generators
-            .get(key, settings_struct.vis.clone())
-            .unwrap()
-        {
+        match key_generators.get(key, settings_struct.vis.clone())? {
             GetResult::Skip => (),
             GetResult::Some(generator) => {
                 keys_token_stream.extend(generator.to_token_stream());
@@ -468,11 +491,14 @@ pub fn gen_settings(
                 }
             }
             GetResult::Unknown => {
-                emit_call_site_error!(
-                    "unsupported {} signature used by key `{}`; consider using `#[gen_settings_define( .. )]` or skip it with `#[gen_settings_skip( .. )]`",
-                    &key.signature().unwrap(),
-                    &key.name,
-                )
+                errors.push(syn::Error::new(
+                    proc_macro2::Span::call_site(),
+                    format!(
+                        "unsupported {} signature used by key `{}`; consider using `#[gen_settings_define( .. )]` or skip it with `#[gen_settings_skip( .. )]`",
+                        key.signature().unwrap(),
+                        key.name,
+                    ),
+                ));
             }
         }
     }
@@ -537,5 +563,5 @@ pub fn gen_settings(
         });
     }
 
-    expanded.into()
+    Ok(expanded)
 }

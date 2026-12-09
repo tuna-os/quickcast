@@ -50,9 +50,6 @@ version = "0.5"
 [dependencies.heck]
 version = "0.5"
 
-[dependencies.proc-macro-error2]
-version = "2.0"
-
 [dependencies.proc-macro2]
 version = "1.0"
 
