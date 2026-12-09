@@ -8,6 +8,7 @@ use std::cell::RefCell;
 
 use anyhow::Result;
 use gtk::glib;
+use gtk::glib::prelude::ObjectExt;
 
 use crate::recording::{Recording, RecordingState};
 
