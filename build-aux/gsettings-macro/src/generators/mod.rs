@@ -4,7 +4,6 @@ mod string;
 
 use heck::ToSnakeCase;
 use proc_macro2::Span;
-use proc_macro_error2::abort_call_site;
 use quote::{format_ident, quote};
 use std::collections::{HashMap, HashSet};
 use syn::Ident;
@@ -100,42 +99,53 @@ impl<'a> KeyGenerators<'a> {
         &'a self,
         key: &'a SchemaKey,
         aux_visibility: syn::Visibility,
-    ) -> Option<GetResult<'a>> {
-        let key_signature = key.signature()?;
+    ) -> syn::Result<GetResult<'a>> {
+        let key_signature = key.signature().ok_or_else(|| {
+            syn::Error::new(
+                proc_macro2::Span::call_site(),
+                format!("key `{}` has no signature", key.name),
+            )
+        })?;
 
         if self.key_name_skips.contains(&key.name) {
-            return Some(GetResult::Skip);
+            return Ok(GetResult::Skip);
         }
 
         if self.signature_skips.contains(&key_signature) {
-            return Some(GetResult::Skip);
+            return Ok(GetResult::Skip);
         }
 
         if let Some(context) = self.key_names.get(&key.name) {
-            return Some(GetResult::Some(KeyGenerator::new(key, context.clone())));
+            return Ok(GetResult::Some(KeyGenerator::new(key, context.clone())));
         }
 
         if let Some(context) = self.signatures.get(&key_signature) {
-            return Some(GetResult::Some(KeyGenerator::new(key, context.clone())));
+            return Ok(GetResult::Some(KeyGenerator::new(key, context.clone())));
         }
 
-        Some(match key_signature {
+        Ok(match key_signature {
             SchemaKeySignature::Type(type_) => match type_.as_str() {
                 "s" => GetResult::Some(string::key_generator(key, aux_visibility)),
                 _ => GetResult::Unknown,
             },
             SchemaKeySignature::Enum(ref enum_name) => GetResult::Some(enumeration::key_generator(
                 key,
-                self.enums.get(enum_name).unwrap_or_else(|| {
-                    abort_call_site!("expected an enum definition for `{}`", enum_name)
-                }),
+                self.enums.get(enum_name).ok_or_else(|| {
+                    syn::Error::new(
+                        proc_macro2::Span::call_site(),
+                        format!("expected an enum definition for `{enum_name}`"),
+                    )
+                })?,
                 aux_visibility,
             )),
             SchemaKeySignature::Flag(ref flag_name) => GetResult::Some(bitflag::key_generator(
                 key,
-                self.flags.get(flag_name).unwrap_or_else(|| {
-                    abort_call_site!("expected a flag definition for `{}`", flag_name)
-                }),
+                self.flags.get(flag_name).ok_or_else(|| {
+                    syn::Error::new(
+                        proc_macro2::Span::call_site(),
+                        format!("expected a flag definition for `{flag_name}`"),
+                    )
+                })?,
                 aux_visibility,
             )),
         })
