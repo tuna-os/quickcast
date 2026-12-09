@@ -37,8 +37,18 @@ flatpak run --user org.tunaos.Quickcast
 ```
 
 The initial release targets x86_64 and the GNOME 50 Flatpak runtime.
-Tagged releases also attach a `.flatpak` bundle to this repository's releases
-page; [ROADMAP.md](ROADMAP.md) tracks whether one has been tagged yet.
+Tagged releases also attach a `.flatpak` bundle to this repository's
+[releases page](https://github.com/tuna-os/quickcast/releases); `v0.1.0` is
+the first.
+
+If you installed Quickcast from the old `tuna-os` remote, that install gets no
+more updates: the remote still serves a build from September 2026. Remove it,
+then install a current build with the steps above or from the release bundle.
+Your recordings and settings stay in place:
+
+```sh
+flatpak uninstall --user org.tunaos.Quickcast
+```
 
 ## Record and paste
 
