@@ -901,8 +901,16 @@ mod quickcast_tests {
         .unwrap();
         bubble.feed.place(0.25, 0.75, 0.2);
         capture.set_state(gst::State::Playing).unwrap();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-        while std::time::Instant::now() < deadline {
+        // Run for at least two seconds, then keep going until enough frames
+        // arrive: slow CI runners render through software GL and a live
+        // pipeline may take longer than that to start producing buffers.
+        let started = std::time::Instant::now();
+        let min_run = std::time::Duration::from_secs(2);
+        let max_run = std::time::Duration::from_secs(10);
+        while started.elapsed() < min_run
+            || (frames.load(std::sync::atomic::Ordering::Relaxed) < 5
+                && started.elapsed() < max_run)
+        {
             while context.pending() {
                 context.iteration(false);
             }
@@ -915,7 +923,12 @@ mod quickcast_tests {
             .unwrap();
         assert_eq!(pad.property::<i32>("xpos"), 128);
         assert_eq!(pad.property::<i32>("ypos"), 174);
-        assert!(frames.load(std::sync::atomic::Ordering::Relaxed) >= 5);
+        let frame_count = frames.load(std::sync::atomic::Ordering::Relaxed);
+        assert!(
+            frame_count >= 5,
+            "camera composite produced {frame_count} frames in {:?}",
+            started.elapsed()
+        );
         capture.set_state(gst::State::Null).unwrap();
         let snapshot = gtk::Snapshot::new();
         let width = bubble.window.width();
