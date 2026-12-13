@@ -1,6 +1,6 @@
 # Quickcast Roadmap
 
-**Last updated**: 2026-12-09 | **Maintainer**: tuna-os maintainers
+**Last updated**: 2026-12-13 | **Maintainer**: tuna-os maintainers
 
 ## Mission
 
@@ -40,15 +40,15 @@ behavior still require manual testing.
 
 ### 2027 Q1
 
-Use Q4 release and test evidence to decide the first tagged version and the next
-hardware-validation matrix. Preserve the local-only privacy model and keep
+Use Q4 release and test evidence to decide the next tagged version after `v0.1.0`
+and the next hardware-validation matrix. Preserve the local-only privacy model and keep
 portal and pipeline behavior testable without a physical desktop where possible.
 
 ## Technical Debt Backlog
 
 | Item | Issue | Priority | Effort |
 |---|---|---|---|
-| Window code couples presentation, state, and recording orchestration | None open ([#4](https://github.com/tuna-os/quickcast/issues/4) and [#20](https://github.com/tuna-os/quickcast/issues/20) were closed as duplicates in [#74](https://github.com/tuna-os/quickcast/issues/74)) | P1 | L |
+| Window code couples presentation, state, and recording orchestration | [#57](https://github.com/tuna-os/quickcast/issues/57): in progress, one concern per PR; [#117](https://github.com/tuna-os/quickcast/pull/117) moved the recording session out of `Window` | P1 | L |
 | Portal abstraction exposes D-Bus types to callers | None open: done in [#114](https://github.com/tuna-os/quickcast/pull/114) (closed [#22](https://github.com/tuna-os/quickcast/issues/22)); only `src/recording/portal_session.rs` imports `screencast_portal` | P2 | M |
 
 ## How to Contribute
