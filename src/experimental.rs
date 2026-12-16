@@ -46,3 +46,36 @@ impl Feature {
         enabled_features.contains(&Self::All) || enabled_features.contains(&self)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn from_str_parses_known_features() {
+        assert_eq!(Feature::from_str("all"), Some(Feature::All));
+        assert_eq!(Feature::from_str("1"), Some(Feature::All));
+        assert_eq!(
+            Feature::from_str("experimental-formats"),
+            Some(Feature::ExperimentalFormats)
+        );
+        assert_eq!(
+            Feature::from_str("multiple-video-sources"),
+            Some(Feature::MultipleVideoSources)
+        );
+        assert_eq!(
+            Feature::from_str("window-recording"),
+            Some(Feature::WindowRecording)
+        );
+    }
+
+    #[test]
+    fn from_str_rejects_unknown_features() {
+        assert_eq!(Feature::from_str(""), None);
+        assert_eq!(Feature::from_str("0"), None);
+        assert_eq!(Feature::from_str("window_recording"), None);
+        // Callers trim and lowercase before parsing; from_str itself is exact.
+        assert_eq!(Feature::from_str("ALL"), None);
+        assert_eq!(Feature::from_str(" all"), None);
+    }
+}
