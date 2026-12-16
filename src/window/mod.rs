@@ -1,5 +1,6 @@
 mod progress_icon;
 mod recording_session;
+mod saved_recording;
 mod toggle_button;
 
 use adw::{prelude::*, subclass::prelude::*};
@@ -13,7 +14,8 @@ use gtk::{
 use std::cell::RefCell;
 
 use self::{
-    progress_icon::ProgressIcon, recording_session::RecordingSession, toggle_button::ToggleButton,
+    progress_icon::ProgressIcon, recording_session::RecordingSession,
+    saved_recording::SavedRecording, toggle_button::ToggleButton,
 };
 use crate::{
     Application,
@@ -60,8 +62,7 @@ mod imp {
         #[template_child]
         pub(super) quick_controls: TemplateChild<gtk::Box>,
         pub(super) bubble: RefCell<Option<crate::bubble::Bubble>>,
-        pub(super) last_file: RefCell<Option<gio::File>>,
-        pub(super) pending_copy: RefCell<Option<gio::File>>,
+        pub(super) saved_recording: SavedRecording,
         pub(super) copy_status: gtk::Label,
 
         pub(super) inhibit_cookie: RefCell<Option<u32>>,
@@ -195,25 +196,10 @@ impl Window {
     }
 
     fn copy_pending_file(&self) {
-        let Some(file) = self.imp().pending_copy.take() else {
+        let Some(file) = self.imp().saved_recording.take_pending_copy() else {
             return;
         };
-        // FileList enables GTK's portal file transfer for Flatpak destinations.
-        // URI and GNOME file-manager formats also serve non-GTK recipients.
-        let files = gtk::gdk::FileList::from_array(std::slice::from_ref(&file));
-        let uri = format!("{}\r\n", file.uri());
-        let copied = format!("copy\n{}", file.uri());
-        let content = gtk::gdk::ContentProvider::new_union(&[
-            gtk::gdk::ContentProvider::for_value(&files.to_value()),
-            gtk::gdk::ContentProvider::for_bytes(
-                "text/uri-list",
-                &glib::Bytes::from_owned(uri.into_bytes()),
-            ),
-            gtk::gdk::ContentProvider::for_bytes(
-                "x-special/gnome-copied-files",
-                &glib::Bytes::from_owned(copied.into_bytes()),
-            ),
-        ]);
+        let content = saved_recording::clipboard_content(&file);
         match self.clipboard().set_content(Some(&content)) {
             Ok(()) => self
                 .imp()
@@ -291,8 +277,7 @@ impl Window {
             #[weak(rename_to = window)]
             self,
             move |_| {
-                if let Some(file) = window.imp().last_file.borrow().clone() {
-                    window.imp().pending_copy.replace(Some(file));
+                if window.imp().saved_recording.queue_copy() {
                     window.copy_pending_file();
                 }
             }
@@ -303,7 +288,7 @@ impl Window {
             #[weak(rename_to = window)]
             self,
             move |_| {
-                if let Some(file) = window.imp().last_file.borrow().clone() {
+                if let Some(file) = window.imp().saved_recording.file() {
                     Application::get()
                         .activate_action("launch-uri", Some(&file.uri().to_variant()));
                 }
@@ -577,10 +562,7 @@ impl Window {
 
         match res {
             Ok((recording_file, duration)) => {
-                self.imp().last_file.replace(Some(recording_file.clone()));
-                self.imp()
-                    .pending_copy
-                    .replace(Some(recording_file.clone()));
+                self.imp().saved_recording.set_saved(recording_file);
                 self.imp()
                     .copy_status
                     .set_label("Saved. Preparing clipboard…");
@@ -843,7 +825,7 @@ mod quickcast_tests {
             });
         let file_path = test_dir.join("Quickcast test clip.mp4");
         let file = gio::File::for_path(file_path);
-        window.imp().pending_copy.replace(Some(file.clone()));
+        window.imp().saved_recording.set_saved(&file);
         window.copy_pending_file();
         let formats = window.clipboard().formats();
         assert!(formats.contains_type(gtk::gdk::FileList::static_type()));
@@ -919,8 +901,16 @@ mod quickcast_tests {
         .unwrap();
         bubble.feed.place(0.25, 0.75, 0.2);
         capture.set_state(gst::State::Playing).unwrap();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-        while std::time::Instant::now() < deadline {
+        // Run for at least two seconds, then keep going until enough frames
+        // arrive: slow CI runners render through software GL and a live
+        // pipeline may take longer than that to start producing buffers.
+        let started = std::time::Instant::now();
+        let min_run = std::time::Duration::from_secs(2);
+        let max_run = std::time::Duration::from_secs(10);
+        while started.elapsed() < min_run
+            || (frames.load(std::sync::atomic::Ordering::Relaxed) < 5
+                && started.elapsed() < max_run)
+        {
             while context.pending() {
                 context.iteration(false);
             }
@@ -933,7 +923,12 @@ mod quickcast_tests {
             .unwrap();
         assert_eq!(pad.property::<i32>("xpos"), 128);
         assert_eq!(pad.property::<i32>("ypos"), 174);
-        assert!(frames.load(std::sync::atomic::Ordering::Relaxed) >= 5);
+        let frame_count = frames.load(std::sync::atomic::Ordering::Relaxed);
+        assert!(
+            frame_count >= 5,
+            "camera composite produced {frame_count} frames in {:?}",
+            started.elapsed()
+        );
         capture.set_state(gst::State::Null).unwrap();
         let snapshot = gtk::Snapshot::new();
         let width = bubble.window.width();
