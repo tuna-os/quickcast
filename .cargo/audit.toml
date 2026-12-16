@@ -1,0 +1,14 @@
+# cargo-audit configuration (read by rustsec/audit-check in .github/workflows/audit.yml).
+
+[advisories]
+ignore = [
+    # RUSTSEC-2026-0543: chrono is unmaintained (all versions affected).
+    # Reason: chrono is not a direct dependency and is unused in src/. It is
+    # pulled in only as a build-time dependency via gst-plugin-version-helper
+    # (build dep of the gst-plugin-* crates); the latest release (0.8.4) still
+    # depends on it. No runtime use, so the exposure is build-time only.
+    # Decision: maintainer ruling on issue #104 (option A).
+    # Re-review by 2027-03-16. Drop this ignore once the gstreamer dependency
+    # graph no longer contains chrono.
+    "RUSTSEC-2026-0543",
+]
