@@ -919,8 +919,13 @@ mod quickcast_tests {
         .unwrap();
         bubble.feed.place(0.25, 0.75, 0.2);
         capture.set_state(gst::State::Playing).unwrap();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-        while std::time::Instant::now() < deadline {
+        // Settle for 2 s, then keep pumping until 5 frames arrive: a loaded
+        // software-rendered runner can take longer than that to preroll.
+        let start = std::time::Instant::now();
+        let received = || frames.load(std::sync::atomic::Ordering::Relaxed);
+        while start.elapsed() < std::time::Duration::from_secs(2)
+            || (received() < 5 && start.elapsed() < std::time::Duration::from_secs(10))
+        {
             while context.pending() {
                 context.iteration(false);
             }
@@ -933,7 +938,7 @@ mod quickcast_tests {
             .unwrap();
         assert_eq!(pad.property::<i32>("xpos"), 128);
         assert_eq!(pad.property::<i32>("ypos"), 174);
-        assert!(frames.load(std::sync::atomic::Ordering::Relaxed) >= 5);
+        assert!(received() >= 5);
         capture.set_state(gst::State::Null).unwrap();
         let snapshot = gtk::Snapshot::new();
         let width = bubble.window.width();
