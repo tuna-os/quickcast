@@ -9,7 +9,7 @@ This file covers what is specific to this repository.
 ## Getting started
 
 1. Pick or open an issue. Comment on the one you want to own.
-   Issue templates exist for bugs and feature requests.
+   Issue templates exist for bugs, feature requests, and release validation.
 2. Fork the repository and branch from `main`.
 3. Set up and build following [README.md](README.md#build-and-test) and
    [AGENTS.md](AGENTS.md).
@@ -19,6 +19,8 @@ This file covers what is specific to this repository.
 
 - For changes touching the Flatpak or recording path, run
   `./scripts/build-local.sh` and `./scripts/test-local.sh`.
+- For manual portal, hardware, companion extension, shortcut, or app-paste
+  checks that CI cannot cover, follow [docs/MANUAL_VALIDATION.md](docs/MANUAL_VALIDATION.md).
 - Follow the lint rules in [AGENTS.md](AGENTS.md); CI fails on clippy findings
   covered by the Meson tests.
 - Keep pull requests focused. Reference the issue (for example `Closes #123`).
