@@ -919,8 +919,14 @@ mod quickcast_tests {
         .unwrap();
         bubble.feed.place(0.25, 0.75, 0.2);
         capture.set_state(gst::State::Playing).unwrap();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-        while std::time::Instant::now() < deadline {
+        // Wait for frames rather than a fixed time: loaded CI runners can take
+        // longer than a couple of seconds to start the pipeline.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        let min_end = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while std::time::Instant::now() < deadline
+            && (std::time::Instant::now() < min_end
+                || frames.load(std::sync::atomic::Ordering::Relaxed) < 5)
+        {
             while context.pending() {
                 context.iteration(false);
             }
