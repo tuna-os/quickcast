@@ -132,7 +132,7 @@ pub(super) async fn start(
 
 #[cfg(test)]
 mod tests {
-    use gtk::glib::{self, prelude::*};
+    use gtk::glib;
 
     use super::*;
 
