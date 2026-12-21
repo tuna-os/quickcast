@@ -42,7 +42,8 @@ listing, record the reason here.
 
 Run `./scripts/check-flatpark-draft.sh` to validate the v0.1.0 release
 tarball's checksum, size, required files, and the manifest symlink targets
-against the extracted tree. This checks the symlink layout statically; it does
-not launch the application. Launching the installed FlatPark package on GNOME
-Platform 51 must be verified by hand before or during FlatPark review. The
-D-Bus service file is not exported from the extra-data tree.
+against the extracted tree, including the D-Bus service. The manifest exports
+the service directory from the extra-data tree so D-Bus activation can find it.
+This checks the symlink layout statically; it does not launch the application.
+Launching the installed FlatPark package and verifying D-Bus activation on
+GNOME Platform 51 must be verified by hand before or during FlatPark review.

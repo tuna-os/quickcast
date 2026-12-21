@@ -50,13 +50,30 @@ tar -xzf "$archive" -C "$extract_dir"
 for required in \
   share/quickcast/resources.gresource \
   bin/quickcast \
-  share/glib-2.0/schemas/gschemas.compiled
+  share/glib-2.0/schemas/gschemas.compiled \
+  share/dbus-1/services/org.tunaos.Quickcast.service
 do
   if [ ! -e "$extract_dir/$required" ]; then
     echo "required release file is missing: $required" >&2
     exit 1
   fi
 done
+
+if ! grep -Fqx 'Exec=/app/bin/quickcast --gapplication-service' \
+  "$extract_dir/share/dbus-1/services/org.tunaos.Quickcast.service"; then
+  echo "Quickcast D-Bus service does not launch the packaged application" >&2
+  exit 1
+fi
+
+if ! awk '
+  $2 == "ln" && $3 == "-s" &&
+  $4 == "/app/extra/share/dbus-1/services" &&
+  $5 == "/app/share/dbus-1/services" { found = 1 }
+  END { exit !found }
+' "$manifest"; then
+  echo "FlatPark manifest does not export the Quickcast D-Bus service directory" >&2
+  exit 1
+fi
 
 symlink_count=$(awk '$2 == "ln" && $3 == "-s" { count++ } END { print count + 0 }' "$manifest")
 if [ "$symlink_count" -eq 0 ]; then

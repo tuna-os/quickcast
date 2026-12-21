@@ -26,12 +26,11 @@ read-only `/run/udev` access for camera hotplug detection. It sets
 ## Tested
 
 `./scripts/check-flatpark-draft.sh` checks the v0.1.0 release tarball and
-verifies that the manifest's `/app/extra` symlink targets exist in the
-extracted tree; it passed against the published asset. This is a static layout
-check, not a package launch test.
-Launching the installed FlatPark package on GNOME Platform 51 must be verified
-by hand before or during FlatPark review. The D-Bus service file is not
-exported from the extra-data tree.
+verifies that the manifest's `/app/extra` symlink targets, including the
+Quickcast D-Bus service, exist in the extracted tree; it passed against the
+published asset. This is a static layout check, not a package launch test.
+Launching the installed FlatPark package and verifying D-Bus activation on
+GNOME Platform 51 must be checked by hand before or during FlatPark review.
 
 ## Screenshots
 
