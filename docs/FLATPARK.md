@@ -37,3 +37,12 @@ been tested with `flatpak-builder` or a FlatPark install, and compatibility
 with GNOME Platform 51 remains unverified. After FlatPark reviews and lists
 the app, update the README install section; if FlatPark refuses or defers the
 listing, record the reason here.
+
+## Package validation
+
+Run `./scripts/check-flatpark-draft.sh` to validate the v0.1.0 release
+tarball's checksum, size, required files, and the manifest symlink targets
+against the extracted tree. This checks the symlink layout statically; it does
+not launch the application. Launching the installed FlatPark package on GNOME
+Platform 51 must be verified by hand before or during FlatPark review. The
+D-Bus service file is not exported from the extra-data tree.
