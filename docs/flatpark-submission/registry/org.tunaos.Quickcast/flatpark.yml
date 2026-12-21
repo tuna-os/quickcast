@@ -10,7 +10,7 @@ build:
   arches: [x86_64]
 catalog:
   category: Utility
-  upstream_approved: false
+  upstream_approved: true
 policy:
   proprietary: false
   dangerous_permissions:

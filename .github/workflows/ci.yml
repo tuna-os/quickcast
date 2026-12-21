@@ -19,7 +19,12 @@ jobs:
           persist-credentials: false
       - name: Install build environment
         run: |
-          sudo apt-get update
+          # The hosted image also configures Microsoft's package feed, which
+          # can return 403 and fail a global apt update. The build only needs
+          # Ubuntu packages, so refresh the Ubuntu archive indexes only.
+          sudo apt-get update \
+            -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources \
+            -o Dir::Etc::sourceparts=-
           sudo apt-get install -y flatpak xvfb librsvg2-common
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y flathub org.gnome.Platform//50 org.gnome.Sdk//50 org.freedesktop.Sdk.Extension.rust-stable//25.08
@@ -47,7 +52,11 @@ jobs:
           persist-credentials: false
       - name: Install flatpak and GNOME 50 SDK
         run: |
-          sudo apt-get update
+          # Keep this aligned with build-and-test: the Microsoft feed is not
+          # needed here and can make a global apt update fail with 403.
+          sudo apt-get update \
+            -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources \
+            -o Dir::Etc::sourceparts=-
           sudo apt-get install -y flatpak xvfb librsvg2-common
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y flathub org.gnome.Platform//50 org.gnome.Sdk//50 org.freedesktop.Sdk.Extension.rust-stable//25.08
