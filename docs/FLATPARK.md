@@ -16,10 +16,21 @@ stays on build-from-source / release bundle until the listing is live.
 
 ## Human step remaining
 
-Open a PR in `flatpark/flatpark` adding `registry/org.tunaos.Quickcast/`
-(`flatpark.yml` with `catalog.upstream_approved: true`,
-`catalog.category: Utility`, and `policy.dangerous_permissions` justifications
-for `--device=all` and `--filesystem=/run/udev:ro`, plus the app manifest, icon
-and the release tarball URL and checksum). This needs a maintainer's GitHub
-account and FlatPark's review. When it merges, update the README install
-section; if FlatPark refuses or defers, record the reason here.
+The maintainer-approved listing state is as recorded above: the metainfo and
+release date, the Quickcast screenshot, and the existing app ID
+`org.tunaos.Quickcast`. No app-ID change is proposed.
+
+The complete draft submission is in [`flatpark-submission/`](flatpark-submission/):
+[upstream PR title and body](flatpark-submission/PR_DESCRIPTION.md),
+[descriptor](flatpark-submission/registry/org.tunaos.Quickcast/flatpark.yml),
+[manifest](flatpark-submission/registry/org.tunaos.Quickcast/org.tunaos.Quickcast.yml),
+[unpack script](flatpark-submission/registry/org.tunaos.Quickcast/apply_extra.sh),
+[desktop entry](flatpark-submission/registry/org.tunaos.Quickcast/org.tunaos.Quickcast.desktop),
+[metainfo](flatpark-submission/registry/org.tunaos.Quickcast/org.tunaos.Quickcast.metainfo.xml),
+and [icon](flatpark-submission/registry/org.tunaos.Quickcast/org.tunaos.Quickcast.svg).
+
+The only remaining step is for the maintainer to approve this draft text and
+open the upstream PR from his account. Opening that PR as the app's maintainer
+is the upstream approval; add its link to FlatPark's upstream-approvals table.
+After FlatPark reviews and lists the app, update the README install section; if
+FlatPark refuses or defers the listing, record the reason here.
