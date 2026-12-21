@@ -23,6 +23,7 @@ modules:
     buildsystem: simple
     build-commands:
       - install -Dm755 apply_extra.sh /app/bin/apply_extra
+      - install -Dm755 quickcast-launcher.sh /app/bin/quickcast
       - install -Dm644 org.tunaos.Quickcast.desktop /app/share/applications/org.tunaos.Quickcast.desktop
       - install -Dm644 org.tunaos.Quickcast.metainfo.xml /app/share/metainfo/org.tunaos.Quickcast.metainfo.xml
       - install -Dm644 org.tunaos.Quickcast.svg /app/share/icons/hicolor/scalable/apps/org.tunaos.Quickcast.svg
@@ -36,6 +37,8 @@ modules:
         size: 1042834
       - type: file
         path: apply_extra.sh
+      - type: file
+        path: quickcast-launcher.sh
       - type: file
         path: org.tunaos.Quickcast.desktop
       - type: file

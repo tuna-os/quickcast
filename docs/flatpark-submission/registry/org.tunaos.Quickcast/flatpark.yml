@@ -10,8 +10,7 @@ build:
   arches: [x86_64]
 catalog:
   category: Utility
-  upstream_approved: true
-  # TODO: Add the maintainer-opened PR URL to FlatPark's upstream approvals table.
+  upstream_approved: false
 policy:
   proprietary: false
   dangerous_permissions:

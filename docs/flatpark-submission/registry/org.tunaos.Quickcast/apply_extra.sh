@@ -5,19 +5,16 @@ extra_root="${EXTRA_ROOT:-/app/extra}"
 cd "$extra_root"
 
 archive=quickcast-x86_64.tar.gz
-[ -f "$archive" ] || {
+if [ ! -f "$archive" ]; then
   echo "missing extra-data: $archive" >&2
   exit 1
-}
+fi
 
-rm -rf stage
-mkdir stage
-bsdtar --no-same-owner -xf "$archive" -C stage
+bsdtar --no-same-owner -xf "$archive" -C .
 
-[ -x stage/bin/quickcast ] || {
+if [ ! -x bin/quickcast ]; then
   echo "quickcast binary not found in the release tarball" >&2
   exit 1
-}
+fi
 
-cp -a stage/. /app/
-rm -rf stage "$archive"
+rm -f "$archive"

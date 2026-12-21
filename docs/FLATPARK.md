@@ -16,21 +16,24 @@ stays on build-from-source / release bundle until the listing is live.
 
 ## Human step remaining
 
-The maintainer-approved listing state is as recorded above: the metainfo and
-release date, the Quickcast screenshot, and the existing app ID
-`org.tunaos.Quickcast`. No app-ID change is proposed.
+The issue ruling approves the metainfo, screenshot, and existing app ID
+`org.tunaos.Quickcast` as recorded above; no app-ID change is proposed. This
+does not approve the listing itself. The submission below is a draft awaiting
+maintainer review.
 
 The complete draft submission is in [`flatpark-submission/`](flatpark-submission/):
 [upstream PR title and body](flatpark-submission/PR_DESCRIPTION.md),
 [descriptor](flatpark-submission/registry/org.tunaos.Quickcast/flatpark.yml),
 [manifest](flatpark-submission/registry/org.tunaos.Quickcast/org.tunaos.Quickcast.yml),
 [unpack script](flatpark-submission/registry/org.tunaos.Quickcast/apply_extra.sh),
+[launcher](flatpark-submission/registry/org.tunaos.Quickcast/quickcast-launcher.sh),
 [desktop entry](flatpark-submission/registry/org.tunaos.Quickcast/org.tunaos.Quickcast.desktop),
 [metainfo](flatpark-submission/registry/org.tunaos.Quickcast/org.tunaos.Quickcast.metainfo.xml),
 and [icon](flatpark-submission/registry/org.tunaos.Quickcast/org.tunaos.Quickcast.svg).
 
-The only remaining step is for the maintainer to approve this draft text and
-open the upstream PR from his account. Opening that PR as the app's maintainer
-is the upstream approval; add its link to FlatPark's upstream-approvals table.
-After FlatPark reviews and lists the app, update the README install section; if
-FlatPark refuses or defers the listing, record the reason here.
+The next step is for the maintainer to review and approve the exact draft text,
+then open the upstream PR from his account. The unpack and launch path has not
+been tested with `flatpak-builder` or a FlatPark install, and compatibility
+with GNOME Platform 51 remains unverified. After FlatPark reviews and lists
+the app, update the README install section; if FlatPark refuses or defers the
+listing, record the reason here.
