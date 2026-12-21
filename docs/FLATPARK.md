@@ -16,10 +16,34 @@ stays on build-from-source / release bundle until the listing is live.
 
 ## Human step remaining
 
-Open a PR in `flatpark/flatpark` adding `registry/org.tunaos.Quickcast/`
-(`flatpark.yml` with `catalog.upstream_approved: true`,
-`catalog.category: Utility`, and `policy.dangerous_permissions` justifications
-for `--device=all` and `--filesystem=/run/udev:ro`, plus the app manifest, icon
-and the release tarball URL and checksum). This needs a maintainer's GitHub
-account and FlatPark's review. When it merges, update the README install
-section; if FlatPark refuses or defers, record the reason here.
+The issue ruling approves the metainfo, screenshot, and existing app ID
+`org.tunaos.Quickcast` as recorded above; no app-ID change is proposed. This
+does not approve the listing itself. The submission below is a draft awaiting
+maintainer review.
+
+The complete draft submission is in [`flatpark-submission/`](flatpark-submission/):
+[upstream PR title and body](flatpark-submission/PR_DESCRIPTION.md),
+[descriptor](flatpark-submission/registry/org.tunaos.Quickcast/flatpark.yml),
+[manifest](flatpark-submission/registry/org.tunaos.Quickcast/org.tunaos.Quickcast.yml),
+[unpack script](flatpark-submission/registry/org.tunaos.Quickcast/apply_extra.sh),
+[launcher](flatpark-submission/registry/org.tunaos.Quickcast/quickcast-launcher.sh),
+[desktop entry](flatpark-submission/registry/org.tunaos.Quickcast/org.tunaos.Quickcast.desktop),
+[metainfo](flatpark-submission/registry/org.tunaos.Quickcast/org.tunaos.Quickcast.metainfo.xml),
+and [icon](flatpark-submission/registry/org.tunaos.Quickcast/org.tunaos.Quickcast.svg).
+
+The next step is for the maintainer to review and approve the exact draft text,
+then open the upstream PR from his account. The unpack and launch path has not
+been tested with `flatpak-builder` or a FlatPark install, and compatibility
+with GNOME Platform 51 remains unverified. After FlatPark reviews and lists
+the app, update the README install section; if FlatPark refuses or defers the
+listing, record the reason here.
+
+## Package validation
+
+Run `./scripts/check-flatpark-draft.sh` to validate the v0.1.0 release
+tarball's checksum, size, required files, and the manifest symlink targets
+against the extracted tree, including the D-Bus service. The manifest exports
+the service directory from the extra-data tree so D-Bus activation can find it.
+This checks the symlink layout statically; it does not launch the application.
+Launching the installed FlatPark package and verifying D-Bus activation on
+GNOME Platform 51 must be verified by hand before or during FlatPark review.

@@ -1,0 +1,51 @@
+id: org.tunaos.Quickcast
+runtime: org.gnome.Platform
+# TODO: Verify the GNOME 50-built release tarball runs on the current GNOME 51 runtime.
+runtime-version: "51"
+sdk: org.gnome.Sdk
+command: quickcast
+finish-args:
+  # The app uses desktop display and audio sockets for capture and playback.
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --socket=pulseaudio
+  # Webcam video capture.
+  - --device=all
+  # Save completed recordings in the user's Videos folder.
+  - --filesystem=xdg-videos
+  # Enable the upstream window-recording feature.
+  - --env=KOOHA_EXPERIMENTAL=window-recording
+  # Detect camera hotplug events.
+  - --filesystem=/run/udev:ro
+modules:
+  - name: quickcast
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 apply_extra.sh /app/bin/apply_extra
+      - install -Dm755 quickcast-launcher.sh /app/bin/quickcast
+      - install -Dm644 org.tunaos.Quickcast.desktop /app/share/applications/org.tunaos.Quickcast.desktop
+      - install -Dm644 org.tunaos.Quickcast.metainfo.xml /app/share/metainfo/org.tunaos.Quickcast.metainfo.xml
+      - install -Dm644 org.tunaos.Quickcast.svg /app/share/icons/hicolor/scalable/apps/org.tunaos.Quickcast.svg
+      - mkdir -p /app/share/dbus-1
+      - ln -s /app/extra/share/quickcast /app/share/quickcast
+      - ln -s /app/extra/share/locale /app/share/locale
+      - ln -s /app/extra/share/dbus-1/services /app/share/dbus-1/services
+    sources:
+      # TODO: Verify the GNOME 50-built release tarball runs on GNOME 51.
+      - type: extra-data
+        filename: quickcast-x86_64.tar.gz
+        only-arches: [x86_64]
+        url: https://github.com/tuna-os/quickcast/releases/download/v0.1.0/quickcast-x86_64.tar.gz
+        sha256: 32cff333aaf4ccbfa95733eec8c1ce2642fe9c9f00808914c8495cbe59310688
+        size: 1042834
+      - type: file
+        path: apply_extra.sh
+      - type: file
+        path: quickcast-launcher.sh
+      - type: file
+        path: org.tunaos.Quickcast.desktop
+      - type: file
+        path: org.tunaos.Quickcast.metainfo.xml
+      - type: file
+        path: org.tunaos.Quickcast.svg

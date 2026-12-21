@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Quickcast
+Exec=quickcast
+Comment=Elegantly record your screen
+Type=Application
+Terminal=false
+Categories=GTK;GNOME;Utility;Recorder;
+# Translators: These are search terms to find this application. Do NOT translate or localize the semicolons. The list MUST also end with a semicolon.
+Keywords=Screencast;Recorder;Screen;Video;
+Icon=org.tunaos.Quickcast
+StartupNotify=true
+X-GNOME-UsesNotifications=true
