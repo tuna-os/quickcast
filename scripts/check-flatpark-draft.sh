@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 
-script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-repo_root=$(CDPATH= cd -- "$script_dir/.." && pwd)
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+repo_root=$(CDPATH='' cd -- "$script_dir/.." && pwd)
 manifest="$repo_root/docs/flatpark-submission/registry/org.tunaos.Quickcast/org.tunaos.Quickcast.yml"
 url=https://github.com/tuna-os/quickcast/releases/download/v0.1.0/quickcast-x86_64.tar.gz
 
