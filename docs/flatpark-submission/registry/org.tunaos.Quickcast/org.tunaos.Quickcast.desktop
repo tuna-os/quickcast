@@ -9,5 +9,4 @@ Categories=GTK;GNOME;Utility;Recorder;
 Keywords=Screencast;Recorder;Screen;Video;
 Icon=org.tunaos.Quickcast
 StartupNotify=true
-DBusActivatable=true
 X-GNOME-UsesNotifications=true
