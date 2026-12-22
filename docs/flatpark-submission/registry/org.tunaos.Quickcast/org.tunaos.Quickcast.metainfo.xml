@@ -26,8 +26,12 @@
   <content_rating type="oars-1.1"/>
   <screenshots>
     <screenshot type="default">
-      <caption>Quick recording with microphone and webcam controls</caption>
+      <caption>Choose what to record</caption>
       <image>https://raw.githubusercontent.com/tuna-os/quickcast/main/data/screenshots/quickcast.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Paste the finished video anywhere</caption>
+      <image>https://raw.githubusercontent.com/tuna-os/quickcast/main/data/screenshots/saved.png</image>
     </screenshot>
   </screenshots>
   <releases>

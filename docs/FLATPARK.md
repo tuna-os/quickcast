@@ -8,7 +8,7 @@ stays on build-from-source / release bundle until the listing is live.
 |---|---|---|
 | App ID | Stable reverse-DNS ID | `org.tunaos.Quickcast`. Do not rename: it orphans installs and settings (maintainer decision only). |
 | Metainfo | Valid AppStream file with accurate releases, URLs, developer | `data/io.github.seadve.Kooha.metainfo.xml.in.in` installs as `org.tunaos.Quickcast.metainfo.xml`; release `0.1.0` dated `2026-12-05`, URLs and developer set. Ready. |
-| Screenshots | At least one `default` screenshot of the Quickcast UI | `data/screenshots/quickcast.png`, linked by raw GitHub URL. Ready. Optional: recapture without the development-profile headerbar stripes. |
+| Screenshots | At least one `default` screenshot of the Quickcast UI | `data/screenshots/quickcast.png` and `saved.png`, linked by raw GitHub URL. Ready. |
 | Icon | `<id>.svg` | `data/icons/io.github.seadve.Kooha.svg` installs as `org.tunaos.Quickcast.svg` (plus the symbolic icon). Ready. |
 | Release asset | Per-arch `/app` tarball and `.sha256` on the tag release | `publish-flatpak.yml` attaches `quickcast-x86_64.tar.gz` and its `.sha256` (`app-tarball: quickcast`). Ready. |
 | Architectures | `build.arches` matches published assets | `x86_64` only. Built on `org.gnome.Platform//50`; check tarball compatibility if FlatPark targets a newer runtime. |
