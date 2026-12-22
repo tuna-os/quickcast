@@ -10,8 +10,8 @@
             <property name="title" translatable="yes">General</property>
             <child>
               <object class="AdwSpinRow" id="delay_row">
-                <property name="title" translatable="yes">Delay (Seconds)</property>
-                <property name="subtitle" translatable="yes">Time interval before recording begins</property>
+                <property name="title" translatable="yes">Countdown</property>
+                <property name="subtitle" translatable="yes">Seconds before a recording starts</property>
                 <property name="adjustment">
                   <object class="GtkAdjustment">
                     <property name="lower">0</property>
@@ -25,7 +25,7 @@
             <child>
               <object class="AdwActionRow">
                 <property name="title" translatable="yes">Recordings Folder</property>
-                <property name="subtitle" translatable="yes">Destination folder for the recordings</property>
+                <property name="subtitle" translatable="yes">Where videos are saved</property>
                 <property name="action-name">preferences.select-saving-location</property>
                 <property name="activatable">True</property>
                 <child type="suffix">

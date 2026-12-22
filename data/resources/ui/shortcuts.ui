@@ -41,7 +41,7 @@
         <property name="title" translatable="yes" context="shortcut window">Recording</property>
         <child>
           <object class="AdwShortcutsItem">
-            <property name="title" translatable="yes" context="shortcut window">Toggle Record</property>
+            <property name="title" translatable="yes" context="shortcut window">Start or Stop Recording</property>
             <property name="action-name">win.toggle-record</property>
           </object>
         </child>
@@ -53,7 +53,7 @@
         </child> -->
         <child>
           <object class="AdwShortcutsItem">
-            <property name="title" translatable="yes" context="shortcut window">Cancel Record</property>
+            <property name="title" translatable="yes" context="shortcut window">Cancel Recording</property>
             <property name="action-name">win.cancel-record</property>
           </object>
         </child>
@@ -64,19 +64,19 @@
         <property name="title" translatable="yes" context="shortcut window">Settings</property>
         <child>
           <object class="AdwShortcutsItem">
-            <property name="title" translatable="yes" context="shortcut window">Toggle Desktop Audio</property>
+            <property name="title" translatable="yes" context="shortcut window">Record App Sound</property>
             <property name="action-name">win.record-desktop-audio</property>
           </object>
         </child>
         <child>
           <object class="AdwShortcutsItem">
-            <property name="title" translatable="yes" context="shortcut window">Toggle Microphone</property>
+            <property name="title" translatable="yes" context="shortcut window">Record the Microphone</property>
             <property name="action-name">win.record-microphone</property>
           </object>
         </child>
         <child>
           <object class="AdwShortcutsItem">
-            <property name="title" translatable="yes" context="shortcut window">Toggle Pointer</property>
+            <property name="title" translatable="yes" context="shortcut window">Show the Pointer</property>
             <property name="action-name">win.show-pointer</property>
           </object>
         </child>
