@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=Quickcast
 Exec=quickcast
-Comment=Elegantly record your screen
+Comment=Record your screen and webcam
 Type=Application
 Terminal=false
 Categories=GTK;GNOME;Utility;Recorder;

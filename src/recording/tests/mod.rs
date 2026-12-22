@@ -98,6 +98,6 @@ fn new_recording_path_uses_location_and_extension() {
         path.file_name()
             .unwrap()
             .to_string_lossy()
-            .starts_with("Kooha-")
+            .starts_with("Quickcast-")
     );
 }

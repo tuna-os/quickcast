@@ -163,7 +163,7 @@ impl Application {
         }
 
         // Translators: This is a message that the user will see when the recording is finished.
-        let notification = gio::Notification::new(&gettext("Screencast recorded"));
+        let notification = gio::Notification::new(&gettext("Video Saved"));
         notification.set_body(Some(&body_fragments.join(", ")));
         notification.set_default_action_and_target_value(
             "app.launch-uri",
@@ -179,7 +179,7 @@ impl Application {
     }
 
     pub fn run(&self) -> glib::ExitCode {
-        tracing::info!("Kooha ({})", APP_ID);
+        tracing::info!("Quickcast ({})", APP_ID);
         tracing::info!("Version: {} ({})", VERSION, PROFILE);
         tracing::info!("Datadir: {}", PKGDATADIR);
 

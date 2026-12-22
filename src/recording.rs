@@ -176,8 +176,14 @@ impl Recording {
                 gettext("Failed to start recording"),
                 gettext_f(
                     // Translators: Do NOT translate the contents between '{' and '}', this is a variable name.
-                    "Check out {link} for help.",
-                    &[("link", r#"<a href="https://github.com/SeaDve/Kooha#-it-doesnt-work">It Doesn't Work page</a>"#)],
+                    "The desktop did not allow a screen recording. Try again, or {link}.",
+                    &[(
+                        "link",
+                        &format!(
+                            r#"<a href="https://github.com/tuna-os/quickcast/issues">{}</a>"#,
+                            gettext("report a problem")
+                        ),
+                    )],
                 ),
             )
         })?;
@@ -368,7 +374,7 @@ impl Recording {
 fn new_recording_path(saving_location: &Path, extension: impl AsRef<OsStr>) -> PathBuf {
     let file_name = glib::DateTime::now_local()
         .expect("You are somehow on year 9999")
-        .format("Kooha-%F-%H-%M-%S")
+        .format("Quickcast-%F-%H-%M-%S")
         .expect("Invalid format string");
 
     let mut path = saving_location.join(file_name);

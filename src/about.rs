@@ -22,15 +22,20 @@ pub fn present_dialog(parent: &impl IsA<gtk::Widget>) {
     let dialog = adw::AboutDialog::builder()
         .application_icon(APP_ID)
         .application_name(gettext("Quickcast"))
-        .comments("A quick recording and sharing app from TunaOS, derived from Kooha.")
-        .developer_name("TunaOS contributors; based on Kooha by Dave Patrick Caberto")
+        .comments(gettext(
+            "Record your screen and webcam, then paste the video. Based on Kooha by Dave Patrick Caberto.",
+        ))
+        .developer_name("TunaOS")
+        .website("https://github.com/tuna-os/quickcast")
+        .issue_url("https://github.com/tuna-os/quickcast/issues")
         .version(VERSION)
-        .copyright("© 2024 Dave Patrick Caberto; © 2024 TunaOS contributors")
+        .copyright("© 2024 Dave Patrick Caberto\n© 2026 TunaOS contributors")
         .license_type(gtk::License::Gpl30)
         .developers(vec![
             "Dave Patrick Caberto",
             "Mathiascode",
             "Felix Weilbach",
+            "TunaOS contributors https://github.com/tuna-os/quickcast/graphs/contributors",
         ])
         // Translators: Replace "translator-credits" with your names. Put a comma between.
         .translator_credits(gettext("translator-credits"))
@@ -39,8 +44,6 @@ pub fn present_dialog(parent: &impl IsA<gtk::Widget>) {
         .release_notes_version("0.1.0")
         .release_notes(release_notes())
         .build();
-
-    dialog.add_link(&gettext("GitHub"), "https://github.com/tuna-os/quickcast");
 
     dialog.present(Some(parent));
 }
