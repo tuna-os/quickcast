@@ -31,7 +31,9 @@
                       </object>
                     </child>
                     <child type="title">
-                      <object class="AdwWindowTitle" id="title"/>
+                      <object class="AdwWindowTitle" id="title">
+                        <property name="title" translatable="yes">Quickcast</property>
+                      </object>
                     </child>
                   </object>
                 </child>
@@ -53,11 +55,25 @@
                           <object class="GtkToggleButton">
                             <property name="action-name">win.capture-mode</property>
                             <property name="action-target">"monitor-window"</property>
-                            <property name="tooltip-text" translatable="yes">Capture a Monitor or Window</property>
+                            <property name="tooltip-text" translatable="yes">Record a Whole Screen or One Window</property>
                             <property name="child">
-                              <object class="GtkImage">
-                                <property name="icon-name">source-pick-symbolic</property>
-                                <property name="pixel-size">32</property>
+                              <object class="GtkBox">
+                                <property name="orientation">vertical</property>
+                                <property name="spacing">6</property>
+                                <property name="margin-top">6</property>
+                                <property name="margin-bottom">6</property>
+                                <child>
+                                  <object class="GtkImage">
+                                    <property name="icon-name">source-pick-symbolic</property>
+                                    <property name="pixel-size">32</property>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkLabel">
+                                    <property name="label" translatable="yes">Screen or Window</property>
+                                    <property name="ellipsize">end</property>
+                                  </object>
+                                </child>
                               </object>
                             </property>
                           </object>
@@ -66,11 +82,25 @@
                           <object class="GtkToggleButton">
                             <property name="action-name">win.capture-mode</property>
                             <property name="action-target">"selection"</property>
-                            <property name="tooltip-text" translatable="yes">Capture a Selection of Screen</property>
+                            <property name="tooltip-text" translatable="yes">Record Part of the Screen</property>
                             <property name="child">
-                              <object class="GtkImage">
-                                <property name="icon-name">selection-symbolic</property>
-                                <property name="pixel-size">32</property>
+                              <object class="GtkBox">
+                                <property name="orientation">vertical</property>
+                                <property name="spacing">6</property>
+                                <property name="margin-top">6</property>
+                                <property name="margin-bottom">6</property>
+                                <child>
+                                  <object class="GtkImage">
+                                    <property name="icon-name">selection-symbolic</property>
+                                    <property name="pixel-size">32</property>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkLabel">
+                                    <property name="label" translatable="yes">Area</property>
+                                    <property name="ellipsize">end</property>
+                                  </object>
+                                </child>
                               </object>
                             </property>
                           </object>
@@ -79,50 +109,155 @@
                     </child>
                     <child>
                       <object class="GtkBox">
-                        <property name="spacing">12</property>
+                        <property name="spacing">6</property>
                         <property name="homogeneous">True</property>
                         <child>
-                          <object class="KoohaToggleButton">
+                          <object class="KoohaToggleButton" id="desktop_audio_button">
                             <property name="action-name">win.record-desktop-audio</property>
+                            <property name="caption" translatable="yes">App Sound</property>
                             <property name="default-icon-name">audio-volume-muted-symbolic</property>
                             <property name="toggled-icon-name">audio-volume-high-symbolic</property>
-                            <property name="default-tooltip-text" translatable="yes">Enable Desktop Audio</property>
-                            <property name="toggled-tooltip-text" translatable="yes">Disable Desktop Audio</property>
+                            <property name="default-tooltip-text" translatable="yes">Record Sound from Apps</property>
+                            <property name="toggled-tooltip-text" translatable="yes">Do Not Record Sound from Apps</property>
                           </object>
                         </child>
                         <child>
-                          <object class="KoohaToggleButton">
+                          <object class="KoohaToggleButton" id="microphone_button">
                             <property name="action-name">win.record-microphone</property>
+                            <property name="caption" translatable="yes">Microphone</property>
                             <property name="default-icon-name">microphone-disabled-symbolic</property>
                             <property name="toggled-icon-name">microphone2-symbolic</property>
-                            <property name="default-tooltip-text" translatable="yes">Enable Microphone</property>
-                            <property name="toggled-tooltip-text" translatable="yes">Disable Microphone</property>
+                            <property name="default-tooltip-text" translatable="yes">Record the Microphone</property>
+                            <property name="toggled-tooltip-text" translatable="yes">Do Not Record the Microphone</property>
                           </object>
                         </child>
                         <child>
-                          <object class="KoohaToggleButton">
+                          <object class="KoohaToggleButton" id="camera_button">
                             <property name="action-name">win.record-camera</property>
+                            <property name="caption" translatable="yes">Webcam</property>
                             <property name="default-icon-name">quickcast-camera-off-symbolic</property>
                             <property name="toggled-icon-name">quickcast-camera-on-symbolic</property>
-                            <property name="default-tooltip-text" translatable="yes">Enable Webcam</property>
-                            <property name="toggled-tooltip-text" translatable="yes">Disable Webcam</property>
+                            <property name="default-tooltip-text" translatable="yes">Show the Webcam in the Video</property>
+                            <property name="toggled-tooltip-text" translatable="yes">Do Not Show the Webcam in the Video</property>
                           </object>
                         </child>
                         <child>
                           <object class="KoohaToggleButton">
                             <property name="action-name">win.show-pointer</property>
+                            <property name="caption" translatable="yes">Pointer</property>
                             <property name="default-icon-name">mouse-wireless-disabled-symbolic</property>
                             <property name="toggled-icon-name">mouse-wireless-symbolic</property>
-                            <property name="default-tooltip-text" translatable="yes">Show Pointer</property>
-                            <property name="toggled-tooltip-text" translatable="yes">Hide Pointer</property>
+                            <property name="default-tooltip-text" translatable="yes">Show the Pointer in the Video</property>
+                            <property name="toggled-tooltip-text" translatable="yes">Hide the Pointer in the Video</property>
                           </object>
                         </child>
                       </object>
                     </child>
                     <child>
-                      <object class="GtkBox" id="quick_controls">
+                      <object class="GtkRevealer" id="camera_revealer">
+                        <property name="visible" bind-source="camera_button" bind-property="active" bind-flags="sync-create"/>
+                        <property name="reveal-child" bind-source="camera_button" bind-property="active" bind-flags="sync-create"/>
+                        <property name="child">
+                          <object class="GtkBox">
+                            <property name="orientation">vertical</property>
+                            <property name="spacing">6</property>
+                            <child>
+                              <object class="GtkDropDown" id="camera_dropdown">
+                                <property name="tooltip-text" translatable="yes">Webcam</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkBox">
+                                <property name="spacing">6</property>
+                                <property name="homogeneous">True</property>
+                                <child>
+                                  <object class="GtkDropDown" id="corner_dropdown">
+                                    <property name="tooltip-text" translatable="yes">Webcam Position</property>
+                                    <property name="model">
+                                      <object class="GtkStringList">
+                                        <items>
+                                          <item translatable="yes">Top Left</item>
+                                          <item translatable="yes">Top Right</item>
+                                          <item translatable="yes">Bottom Left</item>
+                                          <item translatable="yes">Bottom Right</item>
+                                        </items>
+                                      </object>
+                                    </property>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkDropDown" id="size_dropdown">
+                                    <property name="tooltip-text" translatable="yes">Webcam Size</property>
+                                    <property name="model">
+                                      <object class="GtkStringList">
+                                        <items>
+                                          <item translatable="yes">Small</item>
+                                          <item translatable="yes">Medium</item>
+                                          <item translatable="yes">Large</item>
+                                        </items>
+                                      </object>
+                                    </property>
+                                    <property name="selected">1</property>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                          </object>
+                        </property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkBox" id="result_card">
+                        <property name="visible">False</property>
                         <property name="orientation">vertical</property>
-                        <property name="spacing">8</property>
+                        <property name="spacing">12</property>
+                        <style>
+                          <class name="card"/>
+                          <class name="result"/>
+                        </style>
+                        <child>
+                          <object class="GtkBox">
+                            <property name="orientation">vertical</property>
+                            <property name="spacing">3</property>
+                            <child>
+                              <object class="GtkLabel" id="copy_status">
+                                <property name="wrap">True</property>
+                                <property name="justify">center</property>
+                                <property name="accessible-role">status</property>
+                                <style>
+                                  <class name="heading"/>
+                                </style>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkLabel" id="file_name_label">
+                                <property name="ellipsize">middle</property>
+                                <style>
+                                  <class name="caption"/>
+                                  <class name="dimmed"/>
+                                </style>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkBox">
+                            <property name="spacing">6</property>
+                            <property name="homogeneous">True</property>
+                            <child>
+                              <object class="GtkButton">
+                                <property name="label" translatable="yes">Copy Video</property>
+                                <property name="action-name">win.copy-recording</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkButton">
+                                <property name="label" translatable="yes">Open Video</property>
+                                <property name="action-name">win.open-recording</property>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
                       </object>
                     </child>
                     <child>
@@ -130,8 +265,7 @@
                         <child>
                           <object class="GtkButton" id="start_record_button">
                             <property name="hexpand">True</property>
-                            <property name="tooltip-text" translatable="yes">Start Recording</property>
-                            <property name="label" translatable="yes">Record</property>
+                            <property name="label" translatable="yes">Start Recording</property>
                             <property name="action-name">win.toggle-record</property>
                             <style>
                               <class name="suggested-action"/>
@@ -144,7 +278,7 @@
                             <property name="child">
                               <object class="GtkButton">
                                 <property name="margin-start">12</property>
-                                <property name="tooltip-text" translatable="yes">Forget Previously Selected Video Sources</property>
+                                <property name="tooltip-text" translatable="yes">Choose a Different Screen or Window Next Time</property>
                                 <property name="icon-name">refresh-symbolic</property>
                                 <property name="action-name">win.forget-video-sources</property>
                               </object>
@@ -195,8 +329,7 @@
                     <child>
                       <object class="GtkButton">
                         <property name="hexpand">True</property>
-                        <property name="tooltip-text" translatable="yes">Stop Recording</property>
-                        <property name="label" translatable="yes">Stop</property>
+                        <property name="label" translatable="yes">Stop Recording</property>
                         <property name="action-name">win.toggle-record</property>
                         <style>
                           <class name="destructive-action"/>
@@ -229,7 +362,7 @@
                     <property name="orientation">vertical</property>
                     <child>
                       <object class="GtkLabel">
-                        <property name="label" translatable="yes">Recording in…</property>
+                        <property name="label" translatable="yes">Recording In…</property>
                         <property name="single-line-mode">True</property>
                         <style>
                           <class name="title-4"/>
@@ -272,7 +405,7 @@
                     <property name="spacing">18</property>
                     <child>
                       <object class="GtkLabel">
-                        <property name="label" translatable="yes">Saving recording…</property>
+                        <property name="label" translatable="yes">Saving Recording…</property>
                         <property name="single-line-mode">True</property>
                         <style>
                           <class name="title-4"/>
