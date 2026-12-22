@@ -52,16 +52,16 @@ flatpak uninstall --user org.tunaos.Quickcast
 
 ## Record and paste
 
-1. Choose a monitor/window or a screen region.
-2. Toggle microphone and desktop audio. Microphone is enabled by default;
-   desktop audio is optional.
-3. Select a camera and toggle the webcam button next to the microphone to show
-   the floating bubble. Drag it to position it; toggle the webcam off to hide it.
-   The bubble remains live during recording; its size menu offers three sizes.
-4. Press **Record**. Press **Stop** when finished.
-5. The completion window appears and copies the video file. Paste in an app
-   that accepts file attachments. **Copy video** copies the latest recording again;
-   **Open video** plays it.
+1. Choose **Screen or Window**, or **Area** for a part of the screen.
+2. Choose what to record: **App Sound**, **Microphone**, **Webcam** and
+   **Pointer**. The microphone and the pointer are on by default.
+3. When **Webcam** is on, the floating bubble appears, and the window shows
+   which webcam, which corner and which size to use. Drag the bubble to move it;
+   it stays live during recording.
+4. Press **Start Recording**. Press **Stop Recording** when finished.
+5. The window appears again and copies the video file. Paste in an app
+   that accepts file attachments. **Copy Video** copies the latest recording again;
+   **Open Video** plays it.
 
 Files remain in `~/Videos/Quickcast` unless you change the destination in
 Preferences. No upload, account or cloud storage is involved. Closing the window

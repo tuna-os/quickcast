@@ -39,7 +39,7 @@ flowchart LR
 | Area | Location | Responsibility |
 | --- | --- | --- |
 | Entry and actions | `src/main.rs`, `src/application.rs` | GtkApplication `org.tunaos.Quickcast`. Exposes GActions such as `toggle-record`, `bubble-position`, `show-preferences` and `quit`. |
-| Main window | `src/window/` | Recording controls, source and audio toggles, the completion view with **Copy video** and **Open video**, and the clipboard hand-off. |
+| Main window | `src/window/` | Recording controls, source and audio toggles, the completion view with **Copy Video** and **Open Video**, and the clipboard hand-off. |
 | Recording state machine | `src/recording.rs` | `Recording` GObject. Owns the public lifecycle API (start, pause, resume, stop, cancel) and the `RecordingState` values. |
 | Window recording session | `src/window/recording_session.rs` | `RecordingSession`: the one `Recording` a `Window` owns, its signal handler ids, and the busy rule. Holds no widgets, so its logic is unit-tested without GTK. |
 | Recording submodules | `src/recording/` | `portal_session.rs` (portal negotiation), `pipeline_runner.rs` (settings to pipeline), `pipeline_monitor.rs` (bus messages, duration, flush progress), `delay.rs` (cancellable countdown). |
@@ -91,7 +91,7 @@ then places one `ContentProvider` on the clipboard with three formats:
 - `x-special/gnome-copied-files`, for GNOME file managers.
 
 On GNOME Wayland, the copy can need the completion window to be focused. The pending
-copy is therefore retried when the window becomes active. **Copy video** triggers the
+copy is therefore retried when the window becomes active. **Copy Video** triggers the
 same path again. The pending copy is set only after a successful finish.
 
 ## Shell companion and IPC

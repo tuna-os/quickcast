@@ -39,3 +39,11 @@ window.quickcast-bubble {
   box-shadow: none;
   border: none;
 }
+
+button.captioned {
+  padding: 9px 3px;
+}
+
+.card.result {
+  padding: 12px;
+}

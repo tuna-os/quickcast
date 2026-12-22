@@ -20,6 +20,12 @@ mod imp {
         /// Tooltip text to show on toggled state
         #[property(get, set = Self::set_toggled_tooltip_text, explicit_notify)]
         pub(super) toggled_tooltip_text: RefCell<String>,
+        /// Short name shown under the icon
+        #[property(get, set = Self::set_caption, explicit_notify)]
+        pub(super) caption: RefCell<String>,
+
+        pub(super) image: gtk::Image,
+        pub(super) caption_label: gtk::Label,
     }
 
     #[glib::object_subclass]
@@ -30,7 +36,23 @@ mod imp {
     }
 
     #[glib::derived_properties]
-    impl ObjectImpl for ToggleButton {}
+    impl ObjectImpl for ToggleButton {
+        fn constructed(&self) {
+            self.parent_constructed();
+
+            self.caption_label
+                .set_ellipsize(gtk::pango::EllipsizeMode::End);
+            self.caption_label.add_css_class("caption");
+
+            let content = gtk::Box::new(gtk::Orientation::Vertical, 6);
+            content.append(&self.image);
+            content.append(&self.caption_label);
+
+            let obj = self.obj();
+            obj.set_child(Some(&content));
+            obj.add_css_class("captioned");
+        }
+    }
 
     impl WidgetImpl for ToggleButton {}
     impl ButtonImpl for ToggleButton {}
@@ -47,6 +69,18 @@ mod imp {
     }
 
     impl ToggleButton {
+        fn set_caption(&self, caption: String) {
+            let obj = self.obj();
+
+            if caption == obj.caption().as_str() {
+                return;
+            }
+
+            self.caption_label.set_label(&caption);
+            self.caption.replace(caption);
+            obj.notify_caption();
+        }
+
         fn set_default_icon_name(&self, default_icon_name: String) {
             let obj = self.obj();
 
@@ -98,9 +132,10 @@ mod imp {
 }
 
 glib::wrapper! {
-    /// A toggle button that shows different icons and tooltips depending on the state.
+    /// A toggle button with a caption that shows different icons and tooltips
+    /// depending on the state.
     ///
-    /// Note: `icon-name` and `tooltip-text` must not be set directly.
+    /// Note: `child`, `icon-name` and `tooltip-text` must not be set directly.
      pub struct ToggleButton(ObjectSubclass<imp::ToggleButton>)
         @extends gtk::Widget, gtk::Button, gtk::ToggleButton,
         @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget, gtk::Actionable;
@@ -117,7 +152,7 @@ impl ToggleButton {
         } else {
             self.default_icon_name()
         };
-        self.set_icon_name(&icon_name);
+        self.imp().image.set_icon_name(Some(&icon_name));
     }
 
     fn update_tooltip_text(&self) {

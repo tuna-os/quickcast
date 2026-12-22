@@ -34,7 +34,8 @@ tested from this package yet.
 ## Screenshots
 
 The AppStream screenshot is the Quickcast UI published in the upstream
-repository: `data/screenshots/quickcast.png`.
+repository: `data/screenshots/quickcast.png` and
+`data/screenshots/saved.png`.
 
 ## Flathub
 

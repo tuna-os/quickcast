@@ -23,7 +23,6 @@ use crate::{
     help::ContextWithHelp,
     preferences_dialog::PreferencesDialog,
     recording::{NoProfileError, Recording, RecordingState},
-    settings::CaptureMode,
 };
 
 mod imp {
@@ -58,11 +57,28 @@ mod imp {
         pub(super) flushing_progress_icon: TemplateChild<ProgressIcon>,
 
         #[template_child]
-        pub(super) quick_controls: TemplateChild<gtk::Box>,
+        pub(super) desktop_audio_button: TemplateChild<ToggleButton>,
+        #[template_child]
+        pub(super) microphone_button: TemplateChild<ToggleButton>,
+        #[template_child]
+        pub(super) camera_button: TemplateChild<ToggleButton>,
+        #[template_child]
+        pub(super) camera_dropdown: TemplateChild<gtk::DropDown>,
+        #[template_child]
+        pub(super) corner_dropdown: TemplateChild<gtk::DropDown>,
+        #[template_child]
+        pub(super) size_dropdown: TemplateChild<gtk::DropDown>,
+        #[template_child]
+        pub(super) result_card: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub(super) copy_status: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub(super) file_name_label: TemplateChild<gtk::Label>,
+        /// Name and device path of each webcam in `camera_dropdown`.
+        pub(super) cameras: RefCell<Vec<(String, String)>>,
         pub(super) bubble: RefCell<Option<crate::bubble::Bubble>>,
         pub(super) last_file: RefCell<Option<gio::File>>,
         pub(super) pending_copy: RefCell<Option<gio::File>>,
-        pub(super) copy_status: gtk::Label,
 
         pub(super) inhibit_cookie: RefCell<Option<u32>>,
         pub(super) recording: RecordingSession,
@@ -100,6 +116,19 @@ mod imp {
                     .settings()
                     .reset_screencast_restore_token();
             });
+
+            klass.install_action("win.copy-recording", None, |obj, _, _| {
+                let file = obj.imp().last_file.borrow().clone();
+                obj.imp().pending_copy.replace(file);
+                obj.copy_pending_file();
+            });
+
+            klass.install_action("win.open-recording", None, |obj, _, _| {
+                if let Some(file) = obj.imp().last_file.borrow().clone() {
+                    Application::get()
+                        .activate_action("launch-uri", Some(&file.uri().to_variant()));
+                }
+            });
         }
 
         fn instance_init(obj: &glib::subclass::InitializingObject<Self>) {
@@ -118,7 +147,7 @@ mod imp {
             }
 
             obj.setup_settings();
-            obj.setup_quick_controls();
+            obj.setup_camera_controls();
             let settings = Application::get().settings().clone();
             settings.connect_record_camera_changed(clone!(
                 #[weak]
@@ -137,12 +166,12 @@ mod imp {
             obj.refresh_bubble();
             obj.connect_is_active_notify(|window| {
                 if window.is_active() {
+                    window.update_cameras();
                     window.copy_pending_file();
                 }
             });
 
             obj.update_view();
-            obj.update_title_label();
             obj.update_subtitle_label();
             obj.update_forget_video_sources_action();
         }
@@ -218,105 +247,109 @@ impl Window {
             Ok(()) => self
                 .imp()
                 .copy_status
-                .set_label("Video copied — paste it as an attachment"),
+                .set_label(&gettext("Video copied — paste it anywhere")),
             Err(err) => {
                 tracing::warn!(?err, "Could not copy recording");
                 self.imp()
                     .copy_status
-                    .set_label("Saved. Click Copy video to try again.");
+                    .set_label(&gettext("Video saved, but not copied"));
             }
         }
     }
 
-    fn setup_quick_controls(&self) {
-        let controls = &self.imp().quick_controls;
+    fn setup_camera_controls(&self) {
+        let imp = self.imp();
         let settings = Application::get().settings().clone();
-        let cameras = crate::camera::devices();
-        if cameras.is_empty() {
-            settings.set_record_camera(false);
-        }
-        self.action_set_enabled("win.record-camera", !cameras.is_empty());
-        let names: Vec<&str> = cameras.iter().map(|(name, _)| name.as_str()).collect();
-        let camera = gtk::DropDown::from_strings(if names.is_empty() {
-            &["No camera detected"]
-        } else {
-            &names
-        });
-        camera.set_sensitive(!names.is_empty());
-        camera.set_tooltip_text(Some("Camera"));
-        if let Some(index) = cameras
-            .iter()
-            .position(|(_, path)| path == &settings.camera_device())
-        {
-            camera.set_selected(index as u32);
-        } else if settings.camera_device().is_empty()
-            && let Some((_, path)) = cameras.first()
-        {
-            settings.set_camera_device(path);
-        } else {
-            camera.set_selected(gtk::INVALID_LIST_POSITION);
-        }
-        camera.connect_selected_notify(clone!(
+
+        self.update_cameras();
+        imp.camera_dropdown.connect_selected_notify(clone!(
+            #[weak(rename_to = obj)]
+            self,
             #[strong]
             settings,
             move |dropdown| {
-                if let Some((_, path)) = cameras.get(dropdown.selected() as usize) {
-                    settings.set_camera_device(path);
+                let path = obj
+                    .imp()
+                    .cameras
+                    .borrow()
+                    .get(dropdown.selected() as usize)
+                    .map(|(_, path)| path.clone());
+                if let Some(path) = path
+                    && path != settings.camera_device()
+                {
+                    settings.set_camera_device(&path);
                 }
             }
         ));
-        controls.append(&camera);
-        let corners =
-            gtk::DropDown::from_strings(&["Top left", "Top right", "Bottom left", "Bottom right"]);
-        corners.set_tooltip_text(Some("Webcam corner"));
-        settings.bind_camera_corner(&corners, "selected").build();
-        controls.append(&corners);
-        let sizes = gtk::DropDown::from_strings(&["Small bubble", "Medium bubble", "Large bubble"]);
-        sizes.set_selected(1);
-        sizes.connect_selected_notify(clone!(
+
+        settings
+            .bind_camera_corner(&*imp.corner_dropdown, "selected")
+            .build();
+
+        imp.size_dropdown.connect_selected_notify(clone!(
             #[weak(rename_to = obj)]
             self,
-            move |sizes| {
-                if let Some(bubble) = obj.imp().bubble.borrow().as_ref() {
-                    let width = [160, 240, 320][sizes.selected().min(2) as usize];
-                    bubble.window.set_default_size(width, width);
-                }
-            }
-        ));
-        controls.append(&sizes);
-        let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        let copy = gtk::Button::with_label("Copy video");
-        copy.set_hexpand(true);
-        copy.connect_clicked(clone!(
-            #[weak(rename_to = window)]
-            self,
             move |_| {
-                if let Some(file) = window.imp().last_file.borrow().clone() {
-                    window.imp().pending_copy.replace(Some(file));
-                    window.copy_pending_file();
-                }
+                obj.update_bubble_size();
             }
         ));
-        let open = gtk::Button::with_label("Open video");
-        open.set_hexpand(true);
-        open.connect_clicked(clone!(
-            #[weak(rename_to = window)]
-            self,
-            move |_| {
-                if let Some(file) = window.imp().last_file.borrow().clone() {
-                    Application::get()
-                        .activate_action("launch-uri", Some(&file.uri().to_variant()));
-                }
-            }
-        ));
-        buttons.append(&copy);
-        buttons.append(&open);
-        controls.append(&buttons);
-        self.imp().copy_status.set_wrap(true);
-        self.imp()
-            .copy_status
-            .set_label("Recordings are saved and copied automatically");
-        controls.append(&self.imp().copy_status);
+    }
+
+    /// Lists the webcams again, so that one plugged in while Quickcast is
+    /// open can be used without a restart.
+    fn update_cameras(&self) {
+        if self.is_busy() {
+            return;
+        }
+
+        let imp = self.imp();
+        let settings = Application::get().settings().clone();
+        let cameras = crate::camera::devices();
+
+        if cameras.is_empty() {
+            settings.set_record_camera(false);
+        }
+        // These are settings actions, which cannot be disabled themselves.
+        imp.camera_button.set_sensitive(!cameras.is_empty());
+        imp.camera_button
+            .set_default_tooltip_text(if cameras.is_empty() {
+                gettext("No Webcam Found")
+            } else {
+                gettext("Show the Webcam in the Video")
+            });
+
+        if cameras == *imp.cameras.borrow() {
+            return;
+        }
+
+        let names: Vec<&str> = cameras.iter().map(|(name, _)| name.as_str()).collect();
+        let model = gtk::StringList::new(&names);
+        let device = settings.camera_device();
+        let selected = cameras.iter().position(|(_, path)| *path == device);
+        if device.is_empty()
+            && let Some((_, path)) = cameras.first()
+        {
+            settings.set_camera_device(path);
+        }
+
+        // The list is empty while the model changes, so that selecting its
+        // first row does not replace the saved webcam.
+        imp.cameras.take();
+        imp.camera_dropdown.set_model(Some(&model));
+        imp.camera_dropdown.set_selected(match selected {
+            Some(index) => index as u32,
+            None if device.is_empty() => 0,
+            None => gtk::INVALID_LIST_POSITION,
+        });
+        imp.cameras.replace(cameras);
+    }
+
+    fn update_bubble_size(&self) {
+        let imp = self.imp();
+        if let Some(bubble) = imp.bubble.borrow().as_ref() {
+            let width = [160, 240, 320][imp.size_dropdown.selected().min(2) as usize];
+            bubble.window.set_default_size(width, width);
+        }
     }
 
     fn refresh_bubble(&self) {
@@ -344,8 +377,17 @@ impl Window {
                     }
                 ));
                 self.imp().bubble.replace(Some(bubble));
+                self.update_bubble_size();
             }
-            Err(error) => self.present_recording_error_dialog(&error),
+            Err(error) => {
+                tracing::error!("Failed to start the webcam: {:?}", error);
+                settings.set_record_camera(false);
+                let error = error.context(ContextWithHelp::new(
+                    gettext("Could Not Start the Webcam"),
+                    gettext("Another app may be using it. Close that app, or choose another webcam, then try again."),
+                ));
+                self.present_recording_error_dialog(&error);
+            }
         }
     }
 
@@ -440,18 +482,18 @@ impl Window {
 
         let copy_button = gtk::Button::builder()
             .valign(gtk::Align::Center)
-            .tooltip_text(gettext("Copy to clipboard"))
+            .tooltip_text(gettext("Copy to Clipboard"))
             .icon_name("edit-copy-symbolic")
             .build();
         copy_button.connect_clicked(move |button| {
             button.clipboard().set_text(&err_text);
-            button.set_tooltip_text(Some(&gettext("Copied to clipboard")));
+            button.set_tooltip_text(Some(&gettext("Copied to Clipboard")));
             button.set_icon_name("checkmark-symbolic");
             button.add_css_class("copy-done");
         });
 
         let expander = adw::ExpanderRow::builder()
-            .title(gettext("Show detailed error"))
+            .title(gettext("Details"))
             .activatable(false)
             .build();
         expander.add_row(&scrolled_window_row);
@@ -478,7 +520,7 @@ impl Window {
             ));
         }
 
-        dialog.add_response(OK_RESPONSE_ID, &gettext("Ok, Got It"));
+        dialog.add_response(OK_RESPONSE_ID, &gettext("Close"));
         dialog.present(Some(self));
     }
 
@@ -487,14 +529,14 @@ impl Window {
         const LATER_RESPONSE_ID: &str = "later";
 
         let dialog = adw::AlertDialog::builder()
-            .heading(gettext("Open Preferences?"))
-            .body(gettext("The previously selected format may have been unavailable. Open preferences and select a format to continue recording."))
+            .heading(gettext("Choose a Video Format"))
+            .body(gettext("The selected format is not available on this computer. Choose another format in Preferences, then start recording again."))
             .default_response(OPEN_RESPONSE_ID)
             .build();
 
-        dialog.add_response(LATER_RESPONSE_ID, &gettext("Later"));
+        dialog.add_response(LATER_RESPONSE_ID, &gettext("Not Now"));
 
-        dialog.add_response(OPEN_RESPONSE_ID, &gettext("Open"));
+        dialog.add_response(OPEN_RESPONSE_ID, &gettext("Open Preferences"));
         dialog.set_response_appearance(OPEN_RESPONSE_ID, adw::ResponseAppearance::Suggested);
 
         dialog.connect_response(
@@ -577,13 +619,7 @@ impl Window {
 
         match res {
             Ok((recording_file, duration)) => {
-                self.imp().last_file.replace(Some(recording_file.clone()));
-                self.imp()
-                    .pending_copy
-                    .replace(Some(recording_file.clone()));
-                self.imp()
-                    .copy_status
-                    .set_label("Saved. Preparing clipboard…");
+                self.show_saved_recording(recording_file);
                 self.present();
                 if self.is_active() {
                     self.copy_pending_file();
@@ -624,6 +660,18 @@ impl Window {
         } else {
             tracing::warn!("Recording finished but no stored recording");
         }
+    }
+
+    /// Shows the new video with its actions, and marks it to be copied when the
+    /// window is active.
+    fn show_saved_recording(&self, file: &gio::File) {
+        let imp = self.imp();
+        imp.last_file.replace(Some(file.clone()));
+        imp.pending_copy.replace(Some(file.clone()));
+        imp.copy_status.set_label(&gettext("Video saved"));
+        imp.file_name_label
+            .set_label(&file.basename().unwrap_or_default().to_string_lossy());
+        imp.result_card.set_visible(true);
     }
 
     fn update_inhibit(&self) {
@@ -711,28 +759,20 @@ impl Window {
         );
     }
 
-    fn update_title_label(&self) {
-        let imp = self.imp();
-
-        match Application::get().settings().capture_mode() {
-            CaptureMode::MonitorWindow => imp.title.set_title(&gettext("Quickcast")),
-            CaptureMode::Selection => imp.title.set_title(&gettext("Quickcast · Region")),
-        }
-    }
-
     fn update_subtitle_label(&self) {
         let imp = self.imp();
 
         let app = Application::get();
         let settings = app.settings();
 
-        let profile_text = settings
-            .profile()
-            .map_or_else(|| gettext("None"), |profile| profile.name().to_string());
-        let framerate_text = format::framerate(settings.framerate());
-
-        imp.title
-            .set_subtitle(&format!("{} • {} FPS", profile_text, framerate_text));
+        let subtitle = settings.profile().map_or_else(
+            || gettext("No Video Format Selected"),
+            |profile| {
+                let framerate = format::framerate(settings.framerate());
+                format!("{} • {} FPS", profile.name(), framerate)
+            },
+        );
+        imp.title.set_subtitle(&subtitle);
     }
 
     fn update_audio_actions(&self) {
@@ -741,8 +781,9 @@ impl Window {
             .profile()
             .is_none_or(|profile| profile.supports_audio());
 
-        self.action_set_enabled("win.record-desktop-audio", is_enabled);
-        self.action_set_enabled("win.record-microphone", is_enabled);
+        // These are settings actions, which cannot be disabled themselves.
+        self.imp().desktop_audio_button.set_sensitive(is_enabled);
+        self.imp().microphone_button.set_sensitive(is_enabled);
     }
 
     fn update_forget_video_sources_action(&self) {
@@ -761,14 +802,6 @@ impl Window {
     fn setup_settings(&self) {
         let app = Application::get();
         let settings = app.settings();
-
-        settings.connect_capture_mode_changed(clone!(
-            #[weak(rename_to = obj)]
-            self,
-            move |_| {
-                obj.update_title_label();
-            }
-        ));
 
         settings.connect_profile_changed(clone!(
             #[weak(rename_to = obj)]
@@ -843,7 +876,9 @@ mod quickcast_tests {
             });
         let file_path = test_dir.join("Quickcast test clip.mp4");
         let file = gio::File::for_path(file_path);
-        window.imp().pending_copy.replace(Some(file.clone()));
+        assert!(!window.imp().result_card.is_visible());
+        window.show_saved_recording(&file);
+        assert!(window.imp().result_card.is_visible());
         window.copy_pending_file();
         let formats = window.clipboard().formats();
         assert!(formats.contains_type(gtk::gdk::FileList::static_type()));
