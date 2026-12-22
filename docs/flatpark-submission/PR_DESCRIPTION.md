@@ -25,12 +25,11 @@ read-only `/run/udev` access for camera hotplug detection. It sets
 
 ## Tested
 
-`./scripts/check-flatpark-draft.sh` checks the v0.1.0 release tarball and
-verifies that the manifest's `/app/extra` symlink targets, including the
-Quickcast D-Bus service, exist in the extracted tree; it passed against the
-published asset. This is a static layout check, not a package launch test.
-Launching the installed FlatPark package and verifying D-Bus activation on
-GNOME Platform 51 must be checked by hand before or during FlatPark review.
+Built with `flatpak-builder` and installed from the resulting repository, which
+ran `apply_extra` on the v0.1.0 tarball. Started by D-Bus activation under Xvfb,
+the window opened on GNOME Platform 51 with the MP4 format available. A real
+recording through the desktop portal, with a webcam and sound, has not been
+tested from this package yet.
 
 ## Screenshots
 
