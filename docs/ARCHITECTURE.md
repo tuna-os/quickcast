@@ -76,6 +76,9 @@ flowchart LR
 3. **Stop.** `Recording::stop` sends an EOS event to the pipeline. The bus delivers
    EOS, and `pipeline_monitor` moves the state to `Flushing`, updating progress
    while the encoder drains.
+   `Pipeline::send_event` waits for every source on the UI thread, so a source that
+   is blocked freezes the window. A sound source blocks when its timestamps are far
+   ahead. `repair_wrapped_timestamps` in `src/pipeline.rs` prevents the known case.
 4. **Finish.** After the bus reports successful end-of-stream, the state moves to
    `Finished` and the `finished` signal carries the `gio::File`. The window shows the
    completion view. Cancellation and errors take a different path and never reach the
