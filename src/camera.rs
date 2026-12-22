@@ -2,7 +2,10 @@
 use anyhow::{Context, Result};
 use gst::prelude::*;
 use gtk::glib;
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
+};
 
 /// Camera frames for window-only recordings. The webcam bubble's capture
 /// pushes every frame here, so a recording does not open the camera a second
@@ -197,7 +200,6 @@ fn attach_inputs(
 ) -> Result<()> {
     let compositor = gst::ElementFactory::make("compositor")
         .name("quickcast-compositor")
-        .property("ignore-inactive-pads", true)
         .build()?;
     let canvas = gst::ElementFactory::make("capsfilter").build()?;
     let scale = gst::ElementFactory::make("videoscale").build()?;
@@ -219,6 +221,24 @@ fn attach_inputs(
     } else {
         None
     };
+    // A webcam that sends nothing must not hold up the screen, so the compositor
+    // ignores inputs without a frame. While no input has one, it would take
+    // that for the end of the recording. Turn it on at the second screen frame:
+    // the compositor holds the first one by then.
+    let has_first_frame = AtomicBool::new(false);
+    let waiting = compositor.downgrade();
+    screen
+        .static_pad("src")
+        .context("Screen has no source pad")?
+        .add_probe(gst::PadProbeType::BUFFER, move |_, _| {
+            if !has_first_frame.swap(true, Ordering::Relaxed) {
+                return gst::PadProbeReturn::Ok;
+            }
+            if let Some(compositor) = waiting.upgrade() {
+                compositor.set_property("ignore-inactive-pads", true);
+            }
+            gst::PadProbeReturn::Remove
+        });
     // Follow source resizes and fractional-scale capture dimensions. Fixing the
     // canvas to the screen prevents the camera determining the output extent.
     screen
@@ -322,6 +342,67 @@ mod tests {
             assert_eq!(metadata.permissions().mode() & 0o777, 0o700);
             assert_eq!(std::fs::read_dir(directory).unwrap().count(), 0);
             std::fs::remove_dir(directory).unwrap();
+        }
+    }
+
+    /// The desktop can take a while to send its first frame. The compositor
+    /// must wait for it, not end the recording.
+    #[test]
+    fn a_late_first_screen_frame_does_not_end_the_recording() {
+        gst::init().unwrap();
+        for with_camera in [false, true] {
+            let caps = "video/x-raw,format=BGRx,width=64,height=48,framerate=30/1"
+                .parse::<gst::Caps>()
+                .unwrap();
+            let screen = gst::ElementFactory::make("appsrc")
+                .property("is-live", true)
+                .property("do-timestamp", true)
+                .property("format", gst::Format::Time)
+                .property("caps", &caps)
+                .build()
+                .unwrap()
+                .downcast::<gst_app::AppSrc>()
+                .unwrap();
+            let output = gst::ElementFactory::make("fakesink")
+                .property("signal-handoffs", true)
+                .build()
+                .unwrap();
+            let frames = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            output.connect("handoff", false, {
+                let frames = frames.clone();
+                move |_| {
+                    frames.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    None
+                }
+            });
+            let pipeline = gst::Pipeline::new();
+            pipeline
+                .add_many([screen.upcast_ref(), &output])
+                .unwrap();
+            // The feed is attached, but its webcam sends nothing.
+            let feed = CameraFeed::new(3);
+            attach(
+                &pipeline,
+                screen.upcast_ref(),
+                &output,
+                with_camera.then_some((&feed, 3)),
+            )
+            .unwrap();
+            pipeline.set_state(gst::State::Playing).unwrap();
+
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            while frames.load(std::sync::atomic::Ordering::Relaxed) < 5
+                && std::time::Instant::now() < deadline
+            {
+                let _ = screen.push_buffer(gst::Buffer::from_slice(vec![0u8; 64 * 48 * 4]));
+                std::thread::sleep(std::time::Duration::from_millis(33));
+            }
+            pipeline.set_state(gst::State::Null).unwrap();
+            assert!(
+                frames.load(std::sync::atomic::Ordering::Relaxed) >= 5,
+                "no video, with_camera: {with_camera}"
+            );
         }
     }
 
