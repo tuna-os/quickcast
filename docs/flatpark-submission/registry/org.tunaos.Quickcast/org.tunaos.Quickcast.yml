@@ -1,9 +1,12 @@
 id: org.tunaos.Quickcast
 runtime: org.gnome.Platform
-# TODO: Verify the GNOME 50-built release tarball runs on the current GNOME 51 runtime.
+# The release tarball is built on GNOME 50 and runs on GNOME 51 (docs/FLATPARK.md).
 runtime-version: "51"
 sdk: org.gnome.Sdk
 command: quickcast
+# The translations are in the extra-data, so flatpak-builder has none to split
+# off; it fails on the /app/share/locale link if it tries.
+separate-locales: false
 finish-args:
   # The app uses desktop display and audio sockets for capture and playback.
   - --share=ipc
@@ -27,12 +30,10 @@ modules:
       - install -Dm644 org.tunaos.Quickcast.desktop /app/share/applications/org.tunaos.Quickcast.desktop
       - install -Dm644 org.tunaos.Quickcast.metainfo.xml /app/share/metainfo/org.tunaos.Quickcast.metainfo.xml
       - install -Dm644 org.tunaos.Quickcast.svg /app/share/icons/hicolor/scalable/apps/org.tunaos.Quickcast.svg
-      - mkdir -p /app/share/dbus-1
       - ln -s /app/extra/share/quickcast /app/share/quickcast
       - ln -s /app/extra/share/locale /app/share/locale
-      - ln -s /app/extra/share/dbus-1/services /app/share/dbus-1/services
+      - install -Dm644 org.tunaos.Quickcast.service /app/share/dbus-1/services/org.tunaos.Quickcast.service
     sources:
-      # TODO: Verify the GNOME 50-built release tarball runs on GNOME 51.
       - type: extra-data
         filename: quickcast-x86_64.tar.gz
         only-arches: [x86_64]
@@ -49,3 +50,5 @@ modules:
         path: org.tunaos.Quickcast.metainfo.xml
       - type: file
         path: org.tunaos.Quickcast.svg
+      - type: file
+        path: org.tunaos.Quickcast.service

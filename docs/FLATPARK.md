@@ -11,7 +11,7 @@ stays on build-from-source / release bundle until the listing is live.
 | Screenshots | At least one `default` screenshot of the Quickcast UI | `data/screenshots/quickcast.png`, linked by raw GitHub URL. Ready. Optional: recapture without the development-profile headerbar stripes. |
 | Icon | `<id>.svg` | `data/icons/io.github.seadve.Kooha.svg` installs as `org.tunaos.Quickcast.svg` (plus the symbolic icon). Ready. |
 | Release asset | Per-arch `/app` tarball and `.sha256` on the tag release | `publish-flatpak.yml` attaches `quickcast-x86_64.tar.gz` and its `.sha256` (`app-tarball: quickcast`). Ready. |
-| Architectures | `build.arches` matches published assets | `x86_64` only. Built on `org.gnome.Platform//50`; check tarball compatibility if FlatPark targets a newer runtime. |
+| Architectures | `build.arches` matches published assets | `x86_64` only. Built on `org.gnome.Platform//50`; the v0.1.0 tarball also starts on 51. |
 | README | Accurate pre-listing install and old-remote guidance | Accurate; update once the listing is live. |
 
 ## Human step remaining
@@ -32,9 +32,7 @@ The complete draft submission is in [`flatpark-submission/`](flatpark-submission
 and [icon](flatpark-submission/registry/org.tunaos.Quickcast/org.tunaos.Quickcast.svg).
 
 The next step is for the maintainer to review and approve the exact draft text,
-then open the upstream PR from his account. The unpack and launch path has not
-been tested with `flatpak-builder` or a FlatPark install, and compatibility
-with GNOME Platform 51 remains unverified. After FlatPark reviews and lists
+then open the upstream PR from his account. After FlatPark reviews and lists
 the app, update the README install section; if FlatPark refuses or defers the
 listing, record the reason here.
 
@@ -42,8 +40,12 @@ listing, record the reason here.
 
 Run `./scripts/check-flatpark-draft.sh` to validate the v0.1.0 release
 tarball's checksum, size, required files, and the manifest symlink targets
-against the extracted tree, including the D-Bus service. The manifest exports
-the service directory from the extra-data tree so D-Bus activation can find it.
-This checks the symlink layout statically; it does not launch the application.
-Launching the installed FlatPark package and verifying D-Bus activation on
-GNOME Platform 51 must be verified by hand before or during FlatPark review.
+against the extracted tree, and that the draft's D-Bus service is the one in the
+release. It does not launch the application.
+
+On 2026-12-22 the draft was built with `flatpak-builder`, installed from the
+resulting repository into a separate Flatpak installation (which ran
+`apply_extra` on the v0.1.0 tarball), and started by D-Bus activation under
+Xvfb. The window opened on GNOME Platform 51 with the MP4 format available.
+Still to check by hand: a real recording through the desktop portal, with a
+webcam and sound, from the installed package.

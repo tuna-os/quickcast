@@ -65,13 +65,15 @@ if ! grep -Fqx 'Exec=/app/bin/quickcast --gapplication-service' \
   exit 1
 fi
 
-if ! awk '
-  $2 == "ln" && $3 == "-s" &&
-  $4 == "/app/extra/share/dbus-1/services" &&
-  $5 == "/app/share/dbus-1/services" { found = 1 }
-  END { exit !found }
-' "$manifest"; then
-  echo "FlatPark manifest does not export the Quickcast D-Bus service directory" >&2
+# Flatpak exports the service when the package is built, before the extra-data
+# exists, so the draft carries a copy. It must match the release.
+if ! cmp -s "$(dirname "$manifest")/org.tunaos.Quickcast.service" \
+  "$extract_dir/share/dbus-1/services/org.tunaos.Quickcast.service"; then
+  echo "the draft's D-Bus service differs from the one in the release" >&2
+  exit 1
+fi
+if ! grep -Fq '/app/share/dbus-1/services/org.tunaos.Quickcast.service' "$manifest"; then
+  echo "FlatPark manifest does not install the Quickcast D-Bus service" >&2
   exit 1
 fi
 
