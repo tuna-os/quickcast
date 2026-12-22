@@ -2,7 +2,10 @@
 use anyhow::{Context, Result};
 use gst::prelude::*;
 use gtk::glib;
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
+};
 
 /// Camera frames for window-only recordings. The webcam bubble's capture
 /// pushes every frame here, so a recording does not open the camera a second
@@ -197,7 +200,11 @@ fn attach_inputs(
 ) -> Result<()> {
     let compositor = gst::ElementFactory::make("compositor")
         .name("quickcast-compositor")
+        // A webcam that sends nothing must not hold up the screen.
         .property("ignore-inactive-pads", true)
+        // Without this the compositor starts at once, finds no active input
+        // and ends the recording if the first screen frame is late.
+        .property_from_str("start-time-selection", "first")
         .build()?;
     let canvas = gst::ElementFactory::make("capsfilter").build()?;
     let scale = gst::ElementFactory::make("videoscale").build()?;
@@ -205,6 +212,17 @@ fn attach_inputs(
     pipeline.add_many([&compositor, &canvas, &scale, &size])?;
     screen.link_pads(Some("src"), &compositor, Some("sink_0"))?;
     gst::Element::link_many([&compositor, &canvas, &scale, &size, output])?;
+    let screen_started = Arc::new(AtomicBool::new(false));
+    screen
+        .static_pad("src")
+        .context("Screen has no source pad")?
+        .add_probe(gst::PadProbeType::BUFFER, {
+            let screen_started = screen_started.clone();
+            move |_, _| {
+                screen_started.store(true, Ordering::Relaxed);
+                gst::PadProbeReturn::Remove
+            }
+        });
     let overlay = if let Some((source, corner)) = camera {
         let queue = gst::ElementFactory::make("queue")
             .property_from_str("leaky", "downstream")
@@ -212,6 +230,18 @@ fn attach_inputs(
             .build()?;
         pipeline.add_many([source.upcast_ref(), &queue])?;
         source.link(&queue)?;
+        // The screen sets the size of the video, so it must come first.
+        let screen_started = screen_started.clone();
+        queue
+            .static_pad("sink")
+            .context("Camera queue has no sink pad")?
+            .add_probe(gst::PadProbeType::BUFFER, move |_, _| {
+                if screen_started.load(Ordering::Relaxed) {
+                    gst::PadProbeReturn::Remove
+                } else {
+                    gst::PadProbeReturn::Drop
+                }
+            });
         queue.link_pads(Some("src"), &compositor, Some("sink_1"))?;
         let pad = compositor.static_pad("sink_1").unwrap();
         pad.set_property("zorder", 1u32);
@@ -322,6 +352,110 @@ mod tests {
             assert_eq!(metadata.permissions().mode() & 0o777, 0o700);
             assert_eq!(std::fs::read_dir(directory).unwrap().count(), 0);
             std::fs::remove_dir(directory).unwrap();
+        }
+    }
+
+    /// The desktop can take a while to send its first frame. The compositor
+    /// must wait for it, not end the recording.
+    #[test]
+    fn a_late_first_screen_frame_does_not_end_the_recording() {
+        gst::init().unwrap();
+        // No webcam, one that sends nothing, and one that starts first.
+        for (with_camera, camera_sends) in [(false, false), (true, false), (true, true)] {
+            let caps = "video/x-raw,format=BGRx,width=64,height=48,framerate=30/1"
+                .parse::<gst::Caps>()
+                .unwrap();
+            let screen = gst::ElementFactory::make("appsrc")
+                .property("is-live", true)
+                .property("do-timestamp", true)
+                .property("format", gst::Format::Time)
+                .property("caps", &caps)
+                .build()
+                .unwrap()
+                .downcast::<gst_app::AppSrc>()
+                .unwrap();
+            let output = gst::ElementFactory::make("fakesink")
+                .property("signal-handoffs", true)
+                .build()
+                .unwrap();
+            let frames = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            output.connect("handoff", false, {
+                let frames = frames.clone();
+                move |_| {
+                    frames.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    None
+                }
+            });
+            // An encoder does not survive a change of size.
+            let sizes = Arc::new(Mutex::new(Vec::new()));
+            output.static_pad("sink").unwrap().add_probe(
+                gst::PadProbeType::EVENT_DOWNSTREAM,
+                {
+                    let sizes = sizes.clone();
+                    move |_, info| {
+                        if let Some(event) = info.event()
+                            && let gst::EventView::Caps(caps) = event.view()
+                        {
+                            let video = caps.caps().structure(0).unwrap();
+                            sizes.lock().unwrap().push((
+                                video.get::<i32>("width").unwrap(),
+                                video.get::<i32>("height").unwrap(),
+                            ));
+                        }
+                        gst::PadProbeReturn::Ok
+                    }
+                },
+            );
+            let pipeline = gst::Pipeline::new();
+            pipeline
+                .add_many([screen.upcast_ref(), &output])
+                .unwrap();
+            let feed = CameraFeed::new(3);
+            attach(
+                &pipeline,
+                screen.upcast_ref(),
+                &output,
+                with_camera.then_some((&feed, 3)),
+            )
+            .unwrap();
+            pipeline.set_state(gst::State::Playing).unwrap();
+
+            let camera_caps = "video/x-raw,format=BGRA,width=32,height=32,framerate=30/1"
+                .parse::<gst::Caps>()
+                .unwrap();
+            let push_camera = || {
+                if camera_sends {
+                    let buffer = gst::Buffer::from_slice(vec![0u8; 32 * 32 * 4]);
+                    feed.push(
+                        &gst::Sample::builder()
+                            .buffer(&buffer)
+                            .caps(&camera_caps)
+                            .build(),
+                    );
+                }
+            };
+            for _ in 0..15 {
+                push_camera();
+                std::thread::sleep(std::time::Duration::from_millis(33));
+            }
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            while frames.load(std::sync::atomic::Ordering::Relaxed) < 5
+                && std::time::Instant::now() < deadline
+            {
+                push_camera();
+                let _ = screen.push_buffer(gst::Buffer::from_slice(vec![0u8; 64 * 48 * 4]));
+                std::thread::sleep(std::time::Duration::from_millis(33));
+            }
+            pipeline.set_state(gst::State::Null).unwrap();
+            assert!(
+                frames.load(std::sync::atomic::Ordering::Relaxed) >= 5,
+                "no video, with_camera: {with_camera}, camera_sends: {camera_sends}"
+            );
+            let sizes = sizes.lock().unwrap();
+            assert!(
+                sizes.iter().all(|size| *size == (64, 48)),
+                "{sizes:?}, with_camera: {with_camera}, camera_sends: {camera_sends}"
+            );
         }
     }
 
