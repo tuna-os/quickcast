@@ -1,7 +1,7 @@
 use anyhow::{Context, Ok, Result, ensure};
 use gst::prelude::*;
 
-use std::{os::unix::io::RawFd, path::PathBuf};
+use std::{os::unix::io::RawFd, path::PathBuf, sync::Mutex};
 
 use crate::{
     capture::{CaptureCrop, CaptureStream, make_videosrc_bin},
@@ -10,6 +10,10 @@ use crate::{
 };
 
 const AUDIO_SAMPLE_RATE: i32 = 48_000;
+
+/// How far ahead of its arrival a sound buffer can be stamped before we call
+/// the stamp wrong. The wrong stamps are more than a year ahead.
+const MAX_AUDIO_LEAD: gst::ClockTime = gst::ClockTime::from_seconds(3600);
 
 #[derive(Debug)]
 #[must_use]
@@ -228,7 +232,45 @@ fn make_pulsesrc(class: DeviceClass, element_name: &str) -> Result<gst::Element>
         }
     }
 
+    let src_pad = pulsesrc.static_pad("src").context("No pulsesrc src pad")?;
+    repair_wrapped_timestamps(&src_pad);
+
     Ok(pulsesrc)
+}
+
+/// Repairs the timestamps of a sound source whose first buffer came too early.
+///
+/// When a sound device delivers its first two segments before the pipeline clock
+/// reaches the second one, `GstAudioBaseSrc` moves its ring buffer back by one
+/// segment. That count is unsigned, so it wraps, and every buffer from then on is
+/// stamped more than a year ahead. `audiomixer` then keeps that sound queued for a
+/// time that never comes. The sound is missing from the recording, and stopping
+/// waits forever for the source, which is blocked on the full queue.
+///
+/// `do-timestamp` puts the real arrival time in the DTS. The first wrong buffer
+/// gives the size of the error, and it is the same for all later buffers, so
+/// they stay exactly one after the other.
+fn repair_wrapped_timestamps(src_pad: &gst::Pad) {
+    let error = Mutex::new(None::<gst::ClockTime>);
+
+    src_pad.add_probe(gst::PadProbeType::BUFFER, move |_, info| {
+        let Some(buffer) = info.buffer_mut() else {
+            return gst::PadProbeReturn::Ok;
+        };
+        let (Some(pts), Some(arrival)) = (buffer.pts(), buffer.dts()) else {
+            return gst::PadProbeReturn::Ok;
+        };
+
+        if pts > arrival + MAX_AUDIO_LEAD {
+            let error = *error.lock().unwrap().get_or_insert_with(|| {
+                tracing::warn!(%pts, %arrival, "Repairing wrapped sound timestamps");
+                pts - arrival
+            });
+            buffer.make_mut().set_pts(pts.saturating_sub(error));
+        }
+
+        gst::PadProbeReturn::Ok
+    });
 }
 
 /// Creates a bin with a src pad for a pulse audio device
@@ -307,5 +349,77 @@ mod test {
     fn even_round_to_even() {
         assert_even!(round_to_even(50));
         assert_even!(round_to_even(4));
+    }
+
+    const BUFFER_DURATION: gst::ClockTime = gst::ClockTime::from_mseconds(10);
+
+    /// Pushes 10 ms buffers through the repair, and returns the PTS of each one.
+    ///
+    /// Each item is the PTS and the arrival time of a buffer.
+    fn repair(times: &[(gst::ClockTime, gst::ClockTime)]) -> Vec<gst::ClockTime> {
+        gst::init().unwrap();
+
+        let src_pad = gst::Pad::new(gst::PadDirection::Src);
+        let sink_pad = gst::Pad::builder(gst::PadDirection::Sink)
+            .chain_function(|_, _, _| std::result::Result::Ok(gst::FlowSuccess::Ok))
+            .build();
+        repair_wrapped_timestamps(&src_pad);
+
+        let received = std::sync::Arc::new(Mutex::new(Vec::new()));
+        let sink_received = received.clone();
+        sink_pad.add_probe(gst::PadProbeType::BUFFER, move |_, info| {
+            let pts = info.buffer().and_then(|buffer| buffer.pts()).unwrap();
+            sink_received.lock().unwrap().push(pts);
+            gst::PadProbeReturn::Ok
+        });
+
+        src_pad.link(&sink_pad).unwrap();
+        sink_pad.set_active(true).unwrap();
+        src_pad.set_active(true).unwrap();
+        src_pad.push_event(gst::event::StreamStart::new("sound"));
+        src_pad.push_event(gst::event::Segment::new(&gst::FormattedSegment::<
+            gst::ClockTime,
+        >::new()));
+
+        for (pts, arrival) in times {
+            let mut buffer = gst::Buffer::new();
+            let buffer_mut = buffer.get_mut().unwrap();
+            buffer_mut.set_pts(*pts);
+            buffer_mut.set_dts(*arrival);
+            buffer_mut.set_duration(BUFFER_DURATION);
+            src_pad.push(buffer).unwrap();
+        }
+
+        let received = received.lock().unwrap();
+        received.clone()
+    }
+
+    #[test]
+    fn wrapped_sound_timestamps_are_repaired_without_gaps() {
+        // Seen on a real desktop: the first buffer of 10 ms had number 2^32 + 1.
+        let wrapped = BUFFER_DURATION * ((1 << 32) + 1);
+        let arrivals = [8, 30, 50, 51].map(gst::ClockTime::from_mseconds);
+        let times = arrivals
+            .iter()
+            .zip(0..)
+            .map(|(arrival, index)| (wrapped + BUFFER_DURATION * index, *arrival))
+            .collect::<Vec<_>>();
+
+        assert_eq!(
+            repair(&times),
+            [8, 18, 28, 38].map(gst::ClockTime::from_mseconds)
+        );
+    }
+
+    #[test]
+    fn good_sound_timestamps_are_kept() {
+        let times = [(50, 42), (60, 44), (70, 95)].map(|(pts, dts)| {
+            (
+                gst::ClockTime::from_mseconds(pts),
+                gst::ClockTime::from_mseconds(dts),
+            )
+        });
+
+        assert_eq!(repair(&times), times.map(|(pts, _)| pts));
     }
 }
