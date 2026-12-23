@@ -48,7 +48,7 @@ portal and pipeline behavior testable without a physical desktop where possible.
 
 | Item | Issue | Priority | Effort |
 |---|---|---|---|
-| Window code couples presentation, state, and recording orchestration | [#57](https://github.com/tuna-os/quickcast/issues/57): in progress, one concern per PR; [#117](https://github.com/tuna-os/quickcast/pull/117) moved the recording session out of `Window` | P1 | L |
+| Window code couples presentation, state, and recording orchestration | [#57](https://github.com/tuna-os/quickcast/issues/57): in progress, one concern per PR; [#117](https://github.com/tuna-os/quickcast/pull/117) moved the recording session out of `Window`, [#152](https://github.com/tuna-os/quickcast/pull/152) moved the saved file and clipboard copy, and the logout/idle inhibit cookie has moved too; presentation remains | P1 | L |
 | Portal abstraction exposes D-Bus types to callers | None open: done in [#114](https://github.com/tuna-os/quickcast/pull/114) (closed [#22](https://github.com/tuna-os/quickcast/issues/22)); only `src/recording/portal_session.rs` imports `screencast_portal` | P2 | M |
 
 ## How to Contribute
