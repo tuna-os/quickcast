@@ -1,0 +1,23 @@
+# Mutation testing with cargo-mutants, scoped to the recording pipeline. It is a
+# local check and does not run in CI. After a build that generates
+# src/config.rs and installs the resources (see "Build and test" in README.md):
+#
+#   xvfb-run -a cargo mutants -f src/pipeline.rs --timeout 300
+#
+# Unset CARGO_TARGET_DIR first if it is set. Otherwise the last mutant is left in
+# that directory, and a later `cargo test` can run it instead of the real code.
+
+examine_globs = ["src/pipeline.rs"]
+
+# src/config.rs is generated and ignored by git, but the crate needs it.
+gitignore = false
+
+# Only the unit tests of the mutated file. The others are slow, and some need
+# encoders or a display that have no bearing on these mutants.
+additional_cargo_test_args = ["pipeline::test::"]
+
+exclude_re = [
+    # Which sound sources are added is only decided after a PipeWire source is
+    # made, and seeing it needs a real sound device from a PulseAudio server.
+    'replace \|\| with && in PipelineBuilder::build',
+]

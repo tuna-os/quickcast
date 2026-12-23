@@ -42,6 +42,9 @@ It also runs `./scripts/test-unreleased-fixes.py`, which tests the scheduled
 The Meson tests defined in `src/meson.build` are `cargo-test`, `cargo-clippy`
 and `cargo-clippy-temp-dir`.
 
+Mutation testing of `src/pipeline.rs` is a local check, not a CI job. Its setup and
+command are in `.cargo/mutants.toml`.
+
 ## Lint rules
 
 - `clippy.toml` disallows `std::env::temp_dir`. Use a private directory
