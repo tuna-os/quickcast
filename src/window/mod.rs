@@ -3,6 +3,7 @@ mod progress_icon;
 mod recording_session;
 mod saved_recording;
 mod toggle_button;
+mod view_state;
 
 use adw::{prelude::*, subclass::prelude::*};
 use anyhow::{Error, Result};
@@ -15,8 +16,12 @@ use gtk::{
 use std::cell::RefCell;
 
 use self::{
-    inhibitor::Inhibitor, progress_icon::ProgressIcon, recording_session::RecordingSession,
-    saved_recording::SavedRecording, toggle_button::ToggleButton,
+    inhibitor::Inhibitor,
+    progress_icon::ProgressIcon,
+    recording_session::RecordingSession,
+    saved_recording::SavedRecording,
+    toggle_button::ToggleButton,
+    view_state::{Page, ViewState},
 };
 use crate::{
     Application,
@@ -679,21 +684,21 @@ impl Window {
 
         // TODO disregard ms granularity recording state change
 
-        let state = imp.recording.state().unwrap_or(RecordingState::Init);
+        let view = ViewState::new(imp.recording.state());
 
-        match state {
-            RecordingState::Init | RecordingState::Finished => {
+        match view.page {
+            Page::Main => {
                 imp.stack.set_visible_child(&*imp.main_page);
 
                 imp.recording_time_label
                     .set_label(&format::digital_clock(gst::ClockTime::ZERO));
             }
-            RecordingState::Delayed { secs_left } => {
+            Page::Delay { secs_left } => {
                 imp.delay_label.set_label(&secs_left.to_string());
 
                 imp.stack.set_visible_child(&*imp.delay_page);
             }
-            RecordingState::Recording => {
+            Page::Recording { paused: false } => {
                 imp.pause_record_button
                     .set_icon_name("media-playback-pause-symbolic");
                 imp.recording_label.set_label(&gettext("Recording"));
@@ -701,7 +706,7 @@ impl Window {
 
                 imp.stack.set_visible_child(&*imp.recording_page);
             }
-            RecordingState::Paused => {
+            Page::Recording { paused: true } => {
                 imp.pause_record_button
                     .set_icon_name("media-playback-start-symbolic");
                 imp.recording_label.set_label(&gettext("Paused"));
@@ -709,32 +714,16 @@ impl Window {
 
                 imp.stack.set_visible_child(&*imp.recording_page);
             }
-            RecordingState::Flushing { progress } => {
-                imp.flushing_progress_icon
-                    .set_progress(progress as f64 / 100.0);
+            Page::Flushing { fraction } => {
+                imp.flushing_progress_icon.set_progress(fraction);
 
                 imp.stack.set_visible_child(&*imp.flushing_page);
             }
         }
 
-        self.action_set_enabled(
-            "win.toggle-record",
-            !matches!(
-                state,
-                RecordingState::Delayed { .. } | RecordingState::Flushing { .. }
-            ),
-        );
-        self.action_set_enabled(
-            "win.toggle-pause",
-            matches!(state, RecordingState::Recording | RecordingState::Paused),
-        );
-        self.action_set_enabled(
-            "win.cancel-record",
-            matches!(
-                state,
-                RecordingState::Delayed { .. } | RecordingState::Flushing { .. }
-            ),
-        );
+        self.action_set_enabled("win.toggle-record", view.can_toggle_record);
+        self.action_set_enabled("win.toggle-pause", view.can_toggle_pause);
+        self.action_set_enabled("win.cancel-record", view.can_cancel);
     }
 
     fn update_subtitle_label(&self) {
