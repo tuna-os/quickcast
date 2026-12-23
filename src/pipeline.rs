@@ -351,6 +351,44 @@ mod test {
         assert_even!(round_to_even(4));
     }
 
+    #[test]
+    fn round_to_even_goes_to_the_nearest_even_number_toward_zero() {
+        assert_eq!([4, 5, 101].map(round_to_even), [4, 4, 100]);
+    }
+
+    #[test]
+    fn build_fails_without_streams() {
+        gst::init().unwrap();
+        let resources = gtk::gio::Resource::load(crate::config::RESOURCES_FILE).unwrap();
+        gtk::gio::resources_register(&resources);
+
+        let err = PipelineBuilder::new(
+            PathBuf::from("unused.webm"),
+            gst::Fraction::from_integer(30),
+            Profile::from_id("webm-vp8").unwrap().clone(),
+            -1,
+            Vec::new(),
+        )
+        .build()
+        .unwrap_err();
+
+        assert_eq!(err.root_cause().to_string(), "No streams provided");
+    }
+
+    #[test]
+    fn audiosrc_bin_mixes_every_source_into_one_pad() {
+        gst::init().unwrap();
+
+        let sources = [(); 2].map(|()| gst::ElementFactory::make("audiotestsrc").build().unwrap());
+        let bin = make_audiosrc_bin(&sources).unwrap();
+
+        assert_eq!(bin.src_pads().len(), 1);
+        for source in &sources {
+            assert_eq!(source.parent().as_ref(), Some(bin.upcast_ref()));
+            assert!(source.static_pad("src").unwrap().is_linked());
+        }
+    }
+
     const BUFFER_DURATION: gst::ClockTime = gst::ClockTime::from_mseconds(10);
 
     /// Pushes 10 ms buffers through the repair, and returns the PTS of each one.
@@ -421,5 +459,17 @@ mod test {
         });
 
         assert_eq!(repair(&times), times.map(|(pts, _)| pts));
+    }
+
+    #[test]
+    fn sound_timestamps_are_repaired_only_past_the_maximum_lead() {
+        let arrival = gst::ClockTime::from_seconds(1);
+        let limit = arrival + MAX_AUDIO_LEAD;
+        let past_limit = limit + gst::ClockTime::from_nseconds(1);
+
+        assert_eq!(
+            repair(&[(limit, arrival), (past_limit, arrival)]),
+            [limit, arrival]
+        );
     }
 }
