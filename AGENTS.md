@@ -37,6 +37,8 @@ flatpak install --user --reinstall ./Quickcast.flatpak
 ```
 
 CI (`.github/workflows/ci.yml`) runs the same two scripts on every pull request.
+It also runs `./scripts/test-unreleased-fixes.py`, which tests the scheduled
+`unreleased-fixes.yml` check (needs only Python, git and network access).
 The Meson tests defined in `src/meson.build` are `cargo-test`, `cargo-clippy`
 and `cargo-clippy-temp-dir`.
 
