@@ -1,3 +1,4 @@
+mod inhibitor;
 mod progress_icon;
 mod recording_session;
 mod saved_recording;
@@ -14,7 +15,7 @@ use gtk::{
 use std::cell::RefCell;
 
 use self::{
-    progress_icon::ProgressIcon, recording_session::RecordingSession,
+    inhibitor::Inhibitor, progress_icon::ProgressIcon, recording_session::RecordingSession,
     saved_recording::SavedRecording, toggle_button::ToggleButton,
 };
 use crate::{
@@ -81,7 +82,7 @@ mod imp {
         pub(super) bubble: RefCell<Option<crate::bubble::Bubble>>,
         pub(super) saved: SavedRecording,
 
-        pub(super) inhibit_cookie: RefCell<Option<u32>>,
+        pub(super) inhibitor: Inhibitor,
         pub(super) recording: RecordingSession,
     }
 
@@ -658,25 +659,19 @@ impl Window {
     }
 
     fn update_inhibit(&self) {
-        let imp = self.imp();
-
         let app = Application::get();
-        let is_busy = self.is_busy();
 
-        if is_busy && imp.inhibit_cookie.borrow().is_none() {
-            let inhibit_cookie = app.inhibit(
-                Some(self),
-                gtk::ApplicationInhibitFlags::LOGOUT | gtk::ApplicationInhibitFlags::IDLE,
-                Some(&gettext("A recording is in progress")),
-            );
-            imp.inhibit_cookie.replace(Some(inhibit_cookie));
-
-            tracing::debug!("Inhibited logout and idle");
-        } else if !is_busy && let Some(inhibit_cookie) = imp.inhibit_cookie.take() {
-            app.uninhibit(inhibit_cookie);
-
-            tracing::debug!("Uninhibited logout and idle");
-        }
+        self.imp().inhibitor.update(
+            self.is_busy(),
+            || {
+                app.inhibit(
+                    Some(self),
+                    gtk::ApplicationInhibitFlags::LOGOUT | gtk::ApplicationInhibitFlags::IDLE,
+                    Some(&gettext("A recording is in progress")),
+                )
+            },
+            |cookie| app.uninhibit(cookie),
+        );
     }
 
     fn update_view(&self) {
