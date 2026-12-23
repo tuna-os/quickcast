@@ -42,6 +42,7 @@ flowchart LR
 | Main window | `src/window/` | Recording controls, source and audio toggles, the completion view with **Copy Video** and **Open Video**, and the clipboard hand-off. |
 | Recording state machine | `src/recording.rs` | `Recording` GObject. Owns the public lifecycle API (start, pause, resume, stop, cancel) and the `RecordingState` values. |
 | Window recording session | `src/window/recording_session.rs` | `RecordingSession`: the one `Recording` a `Window` owns, its signal handler ids, and the busy rule. Holds no widgets, so its logic is unit-tested without GTK. |
+| Saved recording | `src/window/saved_recording.rs` | `SavedRecording`: the last saved file, the pending copy, and the clipboard formats. Holds no widgets, so its logic is unit-tested without a `Window`. |
 | Recording submodules | `src/recording/` | `portal_session.rs` (portal negotiation), `pipeline_runner.rs` (settings to pipeline), `pipeline_monitor.rs` (bus messages, duration, flush progress), `delay.rs` (cancellable countdown). |
 | Portal bindings | `src/screencast_portal/` | Thin `gio::DBusProxy` wrapper for `org.freedesktop.portal.ScreenCast`, plus request/handle, variant and window-identifier helpers. Only `recording/portal_session.rs` uses it: that adapter returns `CaptureStream`s (`src/capture.rs`) and a session handle, so no other module names a portal type. A test in `capture.rs` checks this. |
 | Capture source and crop | `src/capture.rs` | The PipeWire video source bin (`make_videosrc_bin`) and `CaptureCrop`, the stream-pixel crop computed from a region selection. Shared by the area selector preview and the recording pipeline, which do not import each other. |
@@ -86,8 +87,9 @@ flowchart LR
 
 ## Clipboard hand-off
 
-When a recording finishes, `Window` stores the file as the pending copy. The window
-then places one `ContentProvider` on the clipboard with three formats:
+When a recording finishes, `Window` stores the file in its `SavedRecording`
+(`src/window/saved_recording.rs`) as the pending copy. `SavedRecording` then places one
+`ContentProvider` on the clipboard with three formats:
 
 - `GdkFileList`, for GTK and portal-based file transfer.
 - `text/uri-list`.
