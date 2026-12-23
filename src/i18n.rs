@@ -54,12 +54,14 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg_attr(not(debug_assertions), ignore = "freplace uses debug_assert!")]
     #[should_panic = "atleast one key-value pair must be given"]
     fn freplace_no_args() {
         gettext_f("no args", &[]);
     }
 
     #[test]
+    #[cfg_attr(not(debug_assertions), ignore = "freplace uses debug_assert!")]
     #[should_panic = "all format variables must be replaced"]
     fn freplace_missing_key() {
         gettext_f("missing {one}", &[("two", "2")]);
