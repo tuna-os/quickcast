@@ -1,5 +1,6 @@
 mod progress_icon;
 mod recording_session;
+mod saved_recording;
 mod toggle_button;
 
 use adw::{prelude::*, subclass::prelude::*};
@@ -13,7 +14,8 @@ use gtk::{
 use std::cell::RefCell;
 
 use self::{
-    progress_icon::ProgressIcon, recording_session::RecordingSession, toggle_button::ToggleButton,
+    progress_icon::ProgressIcon, recording_session::RecordingSession,
+    saved_recording::SavedRecording, toggle_button::ToggleButton,
 };
 use crate::{
     Application,
@@ -77,8 +79,7 @@ mod imp {
         /// Name and device path of each webcam in `camera_dropdown`.
         pub(super) cameras: RefCell<Vec<(String, String)>>,
         pub(super) bubble: RefCell<Option<crate::bubble::Bubble>>,
-        pub(super) last_file: RefCell<Option<gio::File>>,
-        pub(super) pending_copy: RefCell<Option<gio::File>>,
+        pub(super) saved: SavedRecording,
 
         pub(super) inhibit_cookie: RefCell<Option<u32>>,
         pub(super) recording: RecordingSession,
@@ -118,13 +119,12 @@ mod imp {
             });
 
             klass.install_action("win.copy-recording", None, |obj, _, _| {
-                let file = obj.imp().last_file.borrow().clone();
-                obj.imp().pending_copy.replace(file);
+                obj.imp().saved.request_copy();
                 obj.copy_pending_file();
             });
 
             klass.install_action("win.open-recording", None, |obj, _, _| {
-                if let Some(file) = obj.imp().last_file.borrow().clone() {
+                if let Some(file) = obj.imp().saved.file() {
                     Application::get()
                         .activate_action("launch-uri", Some(&file.uri().to_variant()));
                 }
@@ -224,26 +224,10 @@ impl Window {
     }
 
     fn copy_pending_file(&self) {
-        let Some(file) = self.imp().pending_copy.take() else {
+        let Some(result) = self.imp().saved.copy_pending(&self.clipboard()) else {
             return;
         };
-        // FileList enables GTK's portal file transfer for Flatpak destinations.
-        // URI and GNOME file-manager formats also serve non-GTK recipients.
-        let files = gtk::gdk::FileList::from_array(std::slice::from_ref(&file));
-        let uri = format!("{}\r\n", file.uri());
-        let copied = format!("copy\n{}", file.uri());
-        let content = gtk::gdk::ContentProvider::new_union(&[
-            gtk::gdk::ContentProvider::for_value(&files.to_value()),
-            gtk::gdk::ContentProvider::for_bytes(
-                "text/uri-list",
-                &glib::Bytes::from_owned(uri.into_bytes()),
-            ),
-            gtk::gdk::ContentProvider::for_bytes(
-                "x-special/gnome-copied-files",
-                &glib::Bytes::from_owned(copied.into_bytes()),
-            ),
-        ]);
-        match self.clipboard().set_content(Some(&content)) {
+        match result {
             Ok(()) => self
                 .imp()
                 .copy_status
@@ -666,8 +650,7 @@ impl Window {
     /// window is active.
     fn show_saved_recording(&self, file: &gio::File) {
         let imp = self.imp();
-        imp.last_file.replace(Some(file.clone()));
-        imp.pending_copy.replace(Some(file.clone()));
+        imp.saved.set(file);
         imp.copy_status.set_label(&gettext("Video saved"));
         imp.file_name_label
             .set_label(&file.basename().unwrap_or_default().to_string_lossy());
