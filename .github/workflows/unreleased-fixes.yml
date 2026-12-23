@@ -10,7 +10,8 @@
 # The script and its tests live in tuna-os/gtk-office-suite (tools/release),
 # where the check was accepted for every publishing repository
 # (tuna-os/gtk-office-suite#2808). It is fetched at a pinned commit; move the
-# pin by hand when the script changes there.
+# pin by hand when the script changes there. What this file adds (the pin, the
+# titles and the paths) is tested by scripts/test-unreleased-fixes.py in CI.
 name: Unreleased fixes
 
 on:

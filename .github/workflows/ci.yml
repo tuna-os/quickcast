@@ -39,6 +39,18 @@ jobs:
             Quickcast.flatpak
             test-artifacts/
 
+  # Tests the command that unreleased-fixes.yml runs on its schedule, so a
+  # change to its title pattern, paths or checker pin is checked before merge.
+  unreleased-fixes-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the unreleased security fix check
+        run: ./scripts/test-unreleased-fixes.py
+
   # Report-only: collects Rust unit-test coverage (the same tests meson runs as
   # `cargo-test`) and publishes lcov.info as an artifact. Runs inside the GNOME 50
   # SDK, like build-and-test: the Ubuntu archive ships gtk4 4.14 and libadwaita 1.5,
