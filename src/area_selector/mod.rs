@@ -454,9 +454,10 @@ impl AreaSelector {
         let selection = view_port.selection();
 
         self.action_set_enabled("area-selector.reset", selection.is_some());
-        self.action_set_enabled("area-selector.done", selection.is_some());
+        let can_confirm = can_confirm(selection.map(|selection| selection.rect()));
+        self.action_set_enabled("area-selector.done", can_confirm);
 
-        if selection.is_some() {
+        if can_confirm {
             imp.done_button.grab_focus();
         }
 
@@ -483,9 +484,24 @@ impl AreaSelector {
     }
 }
 
+/// Whether the selection covers an area that can be recorded. A click without
+/// a drag leaves an empty selection.
+fn can_confirm(selection: Option<Rect>) -> bool {
+    selection.is_some_and(|rect| rect.width() > 0.0 && rect.height() > 0.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_selection_with_an_area_can_be_confirmed() {
+        assert!(!can_confirm(None));
+        assert!(!can_confirm(Some(Rect::new(5.0, 5.0, 0.0, 0.0))));
+        assert!(!can_confirm(Some(Rect::new(5.0, 5.0, 0.0, 10.0))));
+        assert!(!can_confirm(Some(Rect::new(5.0, 5.0, 10.0, 0.0))));
+        assert!(can_confirm(Some(Rect::new(5.0, 5.0, 1.0, 1.0))));
+    }
 
     #[test]
     fn selection_context_variant() {
