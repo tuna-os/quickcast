@@ -114,10 +114,11 @@ impl Profile {
     }
 
     pub fn suggested_max_framerate(&self) -> gst::Fraction {
-        self.data().suggested_max_framerate.map_or_else(
-            || DEFAULT_SUGGESTED_MAX_FRAMERATE,
-            |raw| gst::Fraction::approximate_f64(raw).unwrap(),
-        )
+        self.data()
+            .suggested_max_framerate
+            .map_or(DEFAULT_SUGGESTED_MAX_FRAMERATE, |raw| {
+                gst::Fraction::approximate_f64(raw).unwrap()
+            })
     }
 
     pub fn is_experimental(&self) -> bool {
