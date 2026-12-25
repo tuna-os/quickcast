@@ -60,15 +60,8 @@ mod imp {
         fn activate(&self) {
             self.parent_activate();
 
-            let obj = self.obj();
-
-            if let Some(window) = obj.windows().first() {
-                window.present();
-                return;
-            }
-
-            let window = Window::new(&obj);
-            window.present();
+            // Not `windows().first()`: that can be the webcam bubble.
+            self.obj().window().present();
         }
 
         fn startup(&self) {
