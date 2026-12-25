@@ -986,6 +986,20 @@ mod quickcast_tests {
                 .save_to_png(std::path::Path::new(&directory).join("window.png"))
                 .unwrap();
         }
+        assert_activate_presents_main_window(&app, &window);
         window.destroy();
+    }
+
+    /// Reactivating the app must bring back the main window after it was
+    /// closed, also when another window (like the webcam bubble) is listed first.
+    fn assert_activate_presents_main_window(app: &Application, window: &Window) {
+        let other = gtk::Window::builder().application(app).build();
+        other.present();
+        window.close();
+        assert!(!window.is_visible());
+        assert_eq!(app.windows().first(), Some(&other));
+        app.activate();
+        assert!(window.is_visible());
+        other.destroy();
     }
 }
