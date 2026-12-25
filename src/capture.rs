@@ -77,12 +77,19 @@ impl CaptureCrop {
 
         tracing::debug!(raw_top_crop, raw_left_crop, raw_right_crop, raw_bottom_crop);
 
+        // The pipeline scales the stream down to an even size before cropping,
+        // and each dimension must keep at least 2 px.
+        let max_crop_h = (stream_width / 2 * 2 - 2).max(0);
+        let max_crop_v = (stream_height / 2 * 2 - 2).max(0);
+        let top = round_to_even_f32(raw_top_crop).clamp(0, max_crop_v);
+        let left = round_to_even_f32(raw_left_crop).clamp(0, max_crop_h);
+
         let crop = Self {
             stream_size,
-            top: round_to_even_f32(raw_top_crop).clamp(0, stream_height),
-            left: round_to_even_f32(raw_left_crop).clamp(0, stream_width),
-            right: round_to_even_f32(raw_right_crop).clamp(0, stream_width),
-            bottom: round_to_even_f32(raw_bottom_crop).clamp(0, stream_height),
+            top,
+            left,
+            right: round_to_even_f32(raw_right_crop).clamp(0, max_crop_h - left),
+            bottom: round_to_even_f32(raw_bottom_crop).clamp(0, max_crop_v - top),
         };
 
         tracing::debug!(?crop);
@@ -260,6 +267,47 @@ mod test {
                 bottom: 26,
             }
         );
+    }
+
+    #[test]
+    fn crop_is_even_and_leaves_at_least_two_pixels() {
+        // (stream size, selection x, y, width, height) on an unscaled paintable.
+        let cases = [
+            // Odd streams, cropped at and beyond the far edges.
+            ((101, 51), 101.0, 51.0, 0.0, 0.0),
+            ((101, 51), 200.0, 200.0, 10.0, 10.0),
+            ((101, 51), -50.0, -50.0, 1.0, 1.0),
+            // 0-px and 1-px selections.
+            ((1920, 1080), 101.0, 101.0, 0.0, 0.0),
+            ((1920, 1080), 101.0, 101.0, 1.0, 1.0),
+            ((1920, 1080), 0.0, 0.0, 0.0, 0.0),
+            ((1920, 1080), 1920.0, 1080.0, 0.0, 0.0),
+            ((3, 3), 1.0, 1.0, 1.0, 1.0),
+            ((2, 2), 2.0, 2.0, 0.0, 0.0),
+        ];
+
+        for (stream_size, x, y, width, height) in cases {
+            let (stream_width, stream_height) = stream_size;
+            let paintable_rect = Rect::new(0.0, 0.0, stream_width as f32, stream_height as f32);
+            let selection = Rect::new(x, y, width, height);
+
+            let crop = CaptureCrop::from_selection(&selection, &paintable_rect, stream_size);
+
+            let edges = [crop.top, crop.left, crop.right, crop.bottom];
+            assert!(
+                edges.iter().all(|edge| *edge >= 0 && edge % 2 == 0),
+                "{selection:?}: {crop:?}"
+            );
+            // The pipeline scales the stream down to an even size before cropping.
+            assert!(
+                stream_width / 2 * 2 - crop.left - crop.right >= 2,
+                "{selection:?}: {crop:?}"
+            );
+            assert!(
+                stream_height / 2 * 2 - crop.top - crop.bottom >= 2,
+                "{selection:?}: {crop:?}"
+            );
+        }
     }
 
     /// The area selector and the recording pipeline share capture code through
