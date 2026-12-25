@@ -74,6 +74,7 @@ mod imp {
         pub(super) stream_size: OnceCell<(i32, i32)>,
         pub(super) result_tx: RefCell<Option<Sender<Result<(), Cancelled>>>>,
         pub(super) async_done_tx: RefCell<Option<Sender<Result<()>>>>,
+        pub(super) paintable_rect_set_tx: RefCell<Option<Sender<()>>>,
         pub(super) bus_watch_guard: OnceCell<BusWatchGuard>,
     }
 
@@ -164,7 +165,20 @@ mod imp {
         fn close_request(&self) -> glib::Propagation {
             let obj = self.obj();
 
-            obj.save_selection();
+            // Without a preview there is no selection to save, and saving would
+            // reset the one stored from last time.
+            if self.stream_size.get().is_some() {
+                obj.save_selection();
+            }
+
+            // Wake up `select`, whichever step it is waiting on.
+            if let Some(tx) = self.async_done_tx.take() {
+                let _ = tx.send(Err(Cancelled::new("area select loading").into()));
+            }
+            drop(self.paintable_rect_set_tx.take());
+            if let Some(tx) = self.result_tx.take() {
+                let _ = tx.send(Err(Cancelled::new("area select")));
+            }
 
             self.parent_close_request()
         }
@@ -185,23 +199,42 @@ impl AreaSelector {
         streams: &[CaptureStream],
         parent: &impl IsA<gtk::Window>,
     ) -> Result<CaptureCrop> {
+        let videosrc_bin = capture::make_videosrc_bin(fd, streams, PREVIEW_FRAMERATE)?;
+        Self::select_from(videosrc_bin.upcast(), parent).await
+    }
+
+    /// Like [`Self::select`], but previews the given source element.
+    async fn select_from(
+        videosrc_bin: gst::Element,
+        parent: &impl IsA<gtk::Window>,
+    ) -> Result<CaptureCrop> {
         let this: Self = glib::Object::builder()
             .property("transient-for", parent)
             .property("modal", true)
             .build();
-        let imp = this.imp();
+
+        let result = this.run(videosrc_bin, parent.as_ref()).await;
+
+        // `close` does nothing if the window was never presented, so also destroy it.
+        this.close();
+        this.destroy();
+
+        result
+    }
+
+    async fn run(&self, videosrc_bin: gst::Element, parent: &gtk::Window) -> Result<CaptureCrop> {
+        let imp = self.imp();
 
         // Setup window size
-        let parent = parent.as_ref();
         let surface = parent.surface().context("Parent has no surface")?;
         let monitor_geometry = RootExt::display(parent)
             .monitor_at_surface(&surface)
             .context("No monitor found")?
             .geometry();
-        this.set_default_width(
+        self.set_default_width(
             (monitor_geometry.width() as f64 * WINDOW_TO_MONITOR_SCALE_FACTOR) as i32,
         );
-        this.set_default_height(
+        self.set_default_height(
             (monitor_geometry.height() as f64 * WINDOW_TO_MONITOR_SCALE_FACTOR
                 + ASSUMED_HEADER_BAR_HEIGHT) as i32,
         );
@@ -215,7 +248,6 @@ impl AreaSelector {
         let pipeline = gst::Pipeline::new();
         imp.pipeline.set(pipeline.clone()).unwrap();
 
-        let videosrc_bin = capture::make_videosrc_bin(fd, streams, PREVIEW_FRAMERATE)?;
         let gtksink = gst::ElementFactory::make("gtk4paintablesink").build()?;
 
         let paintable = gtksink.property::<gdk::Paintable>("paintable");
@@ -231,14 +263,14 @@ impl AreaSelector {
             let glsinkbin = gst::ElementFactory::make("glsinkbin")
                 .property("sink", &gtksink)
                 .build()?;
-            pipeline.add_many([videosrc_bin.upcast_ref(), &glsinkbin])?;
+            pipeline.add_many([&videosrc_bin, &glsinkbin])?;
             videosrc_bin.link(&glsinkbin)?;
         } else {
             tracing::debug!("Falling back to non-gl pipeline");
 
             let videoconvert = gst::ElementFactory::make("videoconvert").build()?;
-            pipeline.add_many([videosrc_bin.upcast_ref(), &videoconvert, &gtksink])?;
-            gst::Element::link_many([videosrc_bin.upcast_ref(), &videoconvert, &gtksink])?;
+            pipeline.add_many([&videosrc_bin, &videoconvert, &gtksink])?;
+            gst::Element::link_many([&videosrc_bin, &videoconvert, &gtksink])?;
         }
 
         let (async_done_tx, async_done_rx) = oneshot::channel();
@@ -249,8 +281,8 @@ impl AreaSelector {
             .bus()
             .unwrap()
             .add_watch_local(clone!(
-                #[weak]
-                this,
+                #[weak(rename_to = this)]
+                self,
                 #[upgrade_or_panic]
                 move |_, message| this.handle_bus_message(message)
             ))
@@ -265,10 +297,15 @@ impl AreaSelector {
             let _ = async_done_tx.send(Ok(()));
         }
 
-        this.present();
+        self.present();
 
         // Wait for pipeline to be on playing state
         async_done_rx.await.unwrap()?;
+
+        // The window may have been closed after the pipeline was already done.
+        if imp.result_tx.borrow().is_none() {
+            return Err(Cancelled::new("area select").into());
+        }
 
         // This is enabled by setting `GST_DEBUG_DUMP_DOT_DIR` to a directory (e.g. `GST_DEBUG_DUMP_DOT_DIR=.`).
         pipeline.debug_to_dot_file_with_ts(
@@ -288,29 +325,34 @@ impl AreaSelector {
         let stream_width = caps_struct.get::<i32>("width")?;
         let stream_height = caps_struct.get::<i32>("height")?;
         imp.stream_size.set((stream_width, stream_height)).unwrap();
-        this.update_selection_ui();
+        self.update_selection_ui();
 
         let (paintable_rect_set_tx, paintable_rect_set_rx) = oneshot::channel();
-        let paintable_rect_set_tx = RefCell::new(Some(paintable_rect_set_tx));
+        imp.paintable_rect_set_tx
+            .replace(Some(paintable_rect_set_tx));
 
-        let handler_id = imp
-            .view_port
-            .connect_paintable_rect_notify(move |view_port| {
+        let handler_id = imp.view_port.connect_paintable_rect_notify(clone!(
+            #[weak(rename_to = this)]
+            self,
+            move |view_port| {
                 if view_port.paintable_rect().is_some()
-                    && let Some(selection_context_set_tx) = paintable_rect_set_tx.take()
+                    && let Some(tx) = this.imp().paintable_rect_set_tx.take()
                 {
-                    let _ = selection_context_set_tx.send(());
+                    let _ = tx.send(());
                 }
-            });
+            }
+        ));
 
         imp.stack.set_visible_child(&imp.view_port.get());
 
         // Wait for view port size to be allocated and paintable_rect to be set
-        paintable_rect_set_rx.await.unwrap();
+        paintable_rect_set_rx
+            .await
+            .map_err(|_| Cancelled::new("area select"))?;
         imp.view_port.disconnect(handler_id);
 
         // At this point, the paintable rect and stream size and, thus, the selection context is now set.
-        this.restore_selection();
+        self.restore_selection();
 
         // Wait for user response
         result_rx.await.unwrap()?;
@@ -485,6 +527,10 @@ impl AreaSelector {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
+    use gtk::gio;
+
     use super::*;
 
     #[test]
@@ -497,5 +543,56 @@ mod tests {
         let original = SelectionContext::new(Rect::new(1.0, 2.0, 3.0, 4.0), (5, 6));
         let converted = original.to_variant().get::<SelectionContext>().unwrap();
         assert_eq!(original, converted);
+    }
+
+    /// Runs `select_from` on `source`, calling `on_presented` shortly after.
+    async fn run_select(source: &str, on_presented: fn(&AreaSelector)) -> Result<CaptureCrop> {
+        gst::init().unwrap();
+        adw::init().unwrap();
+        gstgtk4::plugin_register_static().unwrap();
+        let resource = gio::Resource::load(crate::config::RESOURCES_FILE).unwrap();
+        gio::resources_register(&resource);
+
+        let parent = gtk::Window::new();
+        parent.present();
+
+        glib::timeout_add_local_once(Duration::from_millis(500), move || {
+            selectors().iter().for_each(on_presented);
+        });
+
+        let source = gst::parse::bin_from_description(source, true).unwrap();
+        let result = glib::future_with_timeout(
+            Duration::from_secs(10),
+            AreaSelector::select_from(source.upcast(), &parent),
+        )
+        .await
+        .expect("select did not return");
+
+        parent.destroy();
+        result
+    }
+
+    fn selectors() -> Vec<AreaSelector> {
+        gtk::Window::list_toplevels()
+            .into_iter()
+            .filter_map(|widget| widget.downcast().ok())
+            .collect()
+    }
+
+    #[gtk::test]
+    async fn close_request_cancels_select() {
+        // An `appsrc` that is never fed keeps the preview loading.
+        let result = run_select("appsrc", |selector| selector.close()).await;
+
+        assert!(result.unwrap_err().is::<Cancelled>());
+        assert!(selectors().is_empty());
+    }
+
+    #[gtk::test]
+    async fn pipeline_error_closes_window() {
+        let result = run_select("videotestsrc ! identity error-after=1", |_| {}).await;
+
+        assert!(!result.unwrap_err().is::<Cancelled>());
+        assert!(selectors().is_empty());
     }
 }
