@@ -170,6 +170,12 @@ pub fn make_videosrc_bin(
 
             let mut last_pos = 0;
             for stream in streams {
+                // The portal's size is optional, but it is needed to place the
+                // streams side by side.
+                let (stream_width, _) = stream.size.with_context(|| {
+                    format!("Stream {} has no size, cannot place it", stream.node_id)
+                })?;
+
                 let pipewiresrc = make_pipewiresrc(fd, &stream.node_id.to_string())?;
                 let videoflip = make_videoflip()?;
                 bin.add_many([&pipewiresrc, &videoflip])?;
@@ -184,7 +190,6 @@ pub fn make_videosrc_bin(
                     .unwrap()
                     .link(&compositor_sink_pad)?;
 
-                let (stream_width, _) = stream.size.unwrap();
                 last_pos += stream_width;
             }
         }
@@ -226,6 +231,26 @@ mod test {
     fn float_round_to_even_f32() {
         assert_even!(round_to_even_f32(5.3));
         assert_even!(round_to_even_f32(2.9));
+    }
+
+    #[test]
+    fn multiple_streams_with_missing_size_is_an_error() {
+        gst::init().unwrap();
+
+        let stream = |node_id, size| CaptureStream {
+            node_id,
+            size,
+            is_window: false,
+        };
+
+        let err = make_videosrc_bin(
+            0,
+            &[stream(1, None), stream(2, Some((1920, 1080)))],
+            gst::Fraction::new(30, 1),
+        )
+        .unwrap_err();
+
+        assert_eq!(err.to_string(), "Stream 1 has no size, cannot place it");
     }
 
     #[test]
