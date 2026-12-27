@@ -326,10 +326,7 @@ mod tests {
             // The name is unique and `create` below refuses an existing one.
             #[allow(clippy::disallowed_methods)]
             let temp_dir = std::env::temp_dir();
-            let directory = temp_dir.join(format!(
-                "quickcast-test-{}-{nanos}",
-                std::process::id()
-            ));
+            let directory = temp_dir.join(format!("quickcast-test-{}-{nanos}", std::process::id()));
             // `create` fails on a name that already exists, directory or
             // symlink, instead of adopting it.
             match std::fs::DirBuilder::new().mode(0o700).create(&directory) {
@@ -388,9 +385,10 @@ mod tests {
             });
             // An encoder does not survive a change of size.
             let sizes = Arc::new(Mutex::new(Vec::new()));
-            output.static_pad("sink").unwrap().add_probe(
-                gst::PadProbeType::EVENT_DOWNSTREAM,
-                {
+            output
+                .static_pad("sink")
+                .unwrap()
+                .add_probe(gst::PadProbeType::EVENT_DOWNSTREAM, {
                     let sizes = sizes.clone();
                     move |_, info| {
                         if let Some(event) = info.event()
@@ -404,12 +402,9 @@ mod tests {
                         }
                         gst::PadProbeReturn::Ok
                     }
-                },
-            );
+                });
             let pipeline = gst::Pipeline::new();
-            pipeline
-                .add_many([screen.upcast_ref(), &output])
-                .unwrap();
+            pipeline.add_many([screen.upcast_ref(), &output]).unwrap();
             let feed = CameraFeed::new(3);
             attach(
                 &pipeline,
@@ -462,7 +457,10 @@ mod tests {
     #[test]
     fn feed_starts_in_its_corner() {
         for (corner, x, y) in [(0, 0.0, 0.0), (1, 1.0, 0.0), (2, 0.0, 1.0), (3, 1.0, 1.0)] {
-            assert_eq!(*CameraFeed::new(corner).placement.lock().unwrap(), (x, y, 0.2));
+            assert_eq!(
+                *CameraFeed::new(corner).placement.lock().unwrap(),
+                (x, y, 0.2)
+            );
         }
     }
 

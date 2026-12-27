@@ -67,6 +67,22 @@ test(
   timeout: 300, # give cargo more time
 )
 
+# src/config.rs is generated above, before any test runs. `mod config` carries
+# `#[rustfmt::skip]` in src/main.rs, so the generated file is not checked.
+test(
+  'cargo-fmt',
+  cargo,
+  args: [
+    'fmt',
+    '--manifest-path', meson.project_source_root() / 'Cargo.toml',
+    '--check'
+  ],
+  env: [
+    cargo_env
+  ],
+  timeout: 60,
+)
+
 test(
   'cargo-clippy',
   cargo,

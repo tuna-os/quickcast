@@ -836,10 +836,7 @@ mod quickcast_tests {
                 // The name carries the process id and a timestamp, so it is not fixed.
                 #[allow(clippy::disallowed_methods)]
                 let temp_dir = std::env::temp_dir();
-                temp_dir.join(format!(
-                    "quickcast-test-{}-{nanos}",
-                    std::process::id()
-                ))
+                temp_dir.join(format!("quickcast-test-{}-{nanos}", std::process::id()))
             });
         let file_path = test_dir.join("Quickcast test clip.mp4");
         let file = gio::File::for_path(file_path);
