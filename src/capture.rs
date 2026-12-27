@@ -9,7 +9,6 @@ use anyhow::{Context, Result, bail};
 use gst::prelude::*;
 use gtk::graphene::Rect;
 
-
 /// One video stream the capture backend handed over: the `PipeWire` node to
 /// read and what it shows. Callers use this instead of the portal's own
 /// stream type, so only `recording/portal_session.rs` knows the portal.

@@ -31,6 +31,7 @@ mod bubble;
 mod camera;
 mod cancelled;
 mod capture;
+#[rustfmt::skip] // generated from config.rs.in by Meson
 mod config;
 mod device;
 mod experimental;

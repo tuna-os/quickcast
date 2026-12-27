@@ -39,9 +39,7 @@ pub(super) async fn build(
     // Monitor/region streams already include the floating webcam window.
     // Compositing it again would duplicate the bubble. Window-only streams
     // exclude other windows, so feed the same camera frames to the encoder.
-    if settings.record_camera()
-        && streams.iter().any(|stream| stream.is_window)
-    {
+    if settings.record_camera() && streams.iter().any(|stream| stream.is_window) {
         pipeline_builder.camera(
             Application::get().window().camera_feed()?,
             settings.camera_corner(),

@@ -21,8 +21,10 @@ This file covers what is specific to this repository.
   `./scripts/build-local.sh` and `./scripts/test-local.sh`.
 - For manual portal, hardware, companion extension, shortcut, or app-paste
   checks that CI cannot cover, follow [docs/MANUAL_VALIDATION.md](docs/MANUAL_VALIDATION.md).
-- Follow the lint rules in [AGENTS.md](AGENTS.md); CI fails on clippy findings
-  covered by the Meson tests.
+- Run `cargo fmt` before committing (`cargo fmt --check` needs the generated
+  `src/config.rs`, so run it after `meson setup`).
+- Follow the lint rules in [AGENTS.md](AGENTS.md); CI fails on formatting and
+  clippy findings covered by the Meson tests.
 - Keep pull requests focused. Reference the issue (for example `Closes #123`).
 - Use a short Conventional Commit style title such as `fix: ...` or `docs: ...`.
 - Sign off your commits (`git commit -s`). A formal DCO policy is not

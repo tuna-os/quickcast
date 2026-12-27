@@ -39,8 +39,8 @@ flatpak install --user --reinstall ./Quickcast.flatpak
 CI (`.github/workflows/ci.yml`) runs the same two scripts on every pull request.
 It also runs `./scripts/test-unreleased-fixes.py`, which tests the scheduled
 `unreleased-fixes.yml` check (needs only Python, git and network access).
-The Meson tests defined in `src/meson.build` are `cargo-test`, `cargo-clippy`
-and `cargo-clippy-temp-dir`.
+The Meson tests defined in `src/meson.build` are `cargo-test`, `cargo-fmt`,
+`cargo-clippy` and `cargo-clippy-temp-dir`.
 
 Mutation testing of `src/pipeline.rs` is a local check, not a CI job. Its setup and
 command are in `.cargo/mutants.toml`.
@@ -55,7 +55,10 @@ command are in `.cargo/mutants.toml`.
 - Workflows are checked by `actions-security.yml` (lockfile verify and zizmor).
   Keep `.github/workflows/actions.lock` in sync with workflow changes.
 
-A standalone formatter command is not documented yet.
+- Format Rust code with `cargo fmt`. The Meson test `cargo-fmt` runs
+  `cargo fmt --check` and fails on unformatted code. It needs the generated
+  `src/config.rs` (created by `meson setup`); `mod config` has `#[rustfmt::skip]`,
+  so the generated file itself is not checked.
 
 ## Conventions
 

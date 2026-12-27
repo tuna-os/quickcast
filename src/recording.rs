@@ -17,12 +17,8 @@ use gtk::{
 };
 
 use crate::{
-    cancelled::Cancelled,
-    experimental::Feature,
-    help::ContextWithHelp,
-    i18n::gettext_f,
-    settings::Settings,
-    timer::Timer,
+    cancelled::Cancelled, experimental::Feature, help::ContextWithHelp, i18n::gettext_f,
+    settings::Settings, timer::Timer,
 };
 
 #[derive(Debug)]
@@ -367,9 +363,7 @@ impl Recording {
             });
         }
     }
-
 }
-
 
 fn new_recording_path(saving_location: &Path, extension: impl AsRef<OsStr>) -> PathBuf {
     let file_name = glib::DateTime::now_local()
