@@ -17,6 +17,8 @@
     <key type="s" name="camera-device"><default>""</default></key>
     <key type="b" name="record-camera"><default>false</default></key>
     <key type="u" name="camera-corner"><range min="0" max="3"/><default>3</default></key>
+    <key type="u" name="camera-size"><range min="0" max="2"/><default>1</default></key>
+    <key type="b" name="camera-mirror"><default>false</default></key>
     <key type="b" name="show-pointer">
       <default>true</default>
     </key>

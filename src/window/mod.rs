@@ -162,6 +162,15 @@ mod imp {
                     obj.refresh_bubble();
                 }
             ));
+            settings.connect_camera_mirror_changed(clone!(
+                #[weak]
+                obj,
+                move |settings| {
+                    if let Some(bubble) = obj.imp().bubble.borrow().as_ref() {
+                        bubble.set_mirrored(settings.camera_mirror());
+                    }
+                }
+            ));
             settings.connect_camera_device_changed(clone!(
                 #[weak]
                 obj,
@@ -284,6 +293,10 @@ impl Window {
             }
         ));
 
+        settings
+            .bind_camera_size(&*imp.size_dropdown, "selected")
+            .build();
+
         imp.size_dropdown.connect_selected_notify(clone!(
             #[weak(rename_to = obj)]
             self,
@@ -349,7 +362,7 @@ impl Window {
     fn update_bubble_size(&self) {
         let width = self.selected_bubble_size();
         if let Some(bubble) = self.imp().bubble.borrow().as_ref() {
-            bubble.window.set_default_size(width, width);
+            bubble.set_size(width);
         }
     }
 
@@ -376,6 +389,7 @@ impl Window {
         match crate::bubble::Bubble::new(&settings.camera_device(), settings.camera_corner(), size)
         {
             Ok(bubble) => {
+                bubble.set_mirrored(settings.camera_mirror());
                 bubble.window.connect_close_request(clone!(
                     #[weak(rename_to = obj)]
                     self,
