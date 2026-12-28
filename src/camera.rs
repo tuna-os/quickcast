@@ -15,6 +15,42 @@ use std::sync::{
 pub struct CameraFeed {
     receiver: Arc<Mutex<glib::WeakRef<gst_app::AppSrc>>>,
     pub placement: Arc<Mutex<(f64, f64, f64)>>,
+    scaling: Arc<Mutex<Scaling>>,
+}
+
+/// The side length of the square camera picture, in pixels. The preview and the
+/// recording share one picture, so it is as large as the larger of the two.
+#[derive(Debug, Default)]
+struct Scaling {
+    preview: i32,
+    recording: i32,
+    applied: i32,
+    filter: glib::WeakRef<gst::Element>,
+}
+
+impl Scaling {
+    fn apply(&mut self) {
+        let size = picture_size(self.preview.max(self.recording));
+        if size != self.applied
+            && let Some(filter) = self.filter.upgrade()
+        {
+            filter.set_property("caps", picture_caps(size));
+            self.applied = size;
+        }
+    }
+}
+
+fn picture_size(wanted: i32) -> i32 {
+    wanted.clamp(160, 960) / 2 * 2
+}
+
+fn picture_caps(size: i32) -> gst::Caps {
+    gst::Caps::builder("video/x-raw")
+        .field("format", "BGRA")
+        .field("width", size)
+        .field("height", size)
+        .field("pixel-aspect-ratio", gst::Fraction::new(1, 1))
+        .build()
 }
 
 impl CameraFeed {
@@ -28,10 +64,33 @@ impl CameraFeed {
                 f64::from(corner / 2),
                 0.2,
             ))),
+            scaling: Arc::default(),
         }
     }
 
+    /// Lets the feed resize the picture that `camera`, a bin holding a
+    /// [`circular_filter`], produces.
+    pub fn bind_picture(&self, camera: &gst::Bin) {
+        let mut scaling = self.scaling.lock().unwrap();
+        scaling.filter.set(camera.by_name("camera-size").as_ref());
+        scaling.applied = 0;
+        scaling.apply();
+    }
+
+    pub fn set_preview_size(&self, pixels: i32) {
+        let mut scaling = self.scaling.lock().unwrap();
+        scaling.preview = pixels;
+        scaling.apply();
+    }
+
+    fn set_recording_size(&self, pixels: i32) {
+        let mut scaling = self.scaling.lock().unwrap();
+        scaling.recording = pixels;
+        scaling.apply();
+    }
+
     pub fn source(&self) -> Result<gst::Bin> {
+        self.set_recording_size(0);
         let source = gst::ElementFactory::make("appsrc")
             .property("is-live", true)
             .property("do-timestamp", true)
@@ -100,7 +159,9 @@ pub fn devices() -> Vec<(String, String)> {
     devices
 }
 
-pub fn source(device: &str) -> Result<gst::Bin> {
+/// Opens `device`, asking it for a larger mode when the picture will be shown
+/// larger than the usual one can fill.
+pub fn source(device: &str, wanted: i32) -> Result<gst::Bin> {
     anyhow::ensure!(!device.is_empty(), "Choose a camera before recording");
     let bin = gst::Bin::new();
     let source = gst::ElementFactory::make("v4l2src")
@@ -110,8 +171,16 @@ pub fn source(device: &str) -> Result<gst::Bin> {
     // decodebin also accepts MJPEG-only cameras; do not assume raw USB frames.
     let decode = gst::ElementFactory::make("decodebin").build()?;
     let circular = circular_filter()?;
+    let (width, height) = if wanted > 480 {
+        (1280, 720)
+    } else {
+        (640, 480)
+    };
+    let caps = format!(
+        "video/x-raw,width={width},height={height},framerate=30/1;image/jpeg,width={width},height={height},framerate=30/1;video/x-raw;image/jpeg"
+    );
     let capture_caps = gst::ElementFactory::make("capsfilter")
-        .property("caps", "video/x-raw,width=640,height=480,framerate=30/1;image/jpeg,width=640,height=480,framerate=30/1;video/x-raw;image/jpeg".parse::<gst::Caps>()?)
+        .property("caps", caps.parse::<gst::Caps>()?)
         .build()?;
     bin.add_many([&source, &capture_caps, &decode, circular.upcast_ref()])?;
     gst::Element::link_many([&source, &capture_caps, &decode])?;
@@ -134,19 +203,27 @@ pub fn source(device: &str) -> Result<gst::Bin> {
 /// Center-crop without stretching and clear the corners before preview/recording split.
 pub(crate) fn circular_filter() -> Result<gst::Bin> {
     let bin = gst::parse::bin_from_description(
-        "videoconvert ! aspectratiocrop aspect-ratio=1/1 ! videoscale ! video/x-raw,format=BGRA,width=320,height=320,pixel-aspect-ratio=1/1 ! cairooverlay name=circle",
+        "videoconvert ! videoflip name=mirror ! aspectratiocrop aspect-ratio=1/1 ! videoscale ! capsfilter name=camera-size caps=video/x-raw,format=BGRA,width=320,height=320,pixel-aspect-ratio=1/1 ! cairooverlay name=circle",
         true,
     )?;
     bin.by_name("circle")
         .unwrap()
         .connect("draw", false, |values| {
             let context = values[1].get::<gtk::cairo::Context>().unwrap();
-            if context.save().is_ok() {
+            if let Ok((_, _, width, height)) = context.clip_extents()
+                && context.save().is_ok()
+            {
                 context.set_operator(gtk::cairo::Operator::Clear);
                 context.set_fill_rule(gtk::cairo::FillRule::EvenOdd);
-                context.rectangle(0.0, 0.0, 320.0, 320.0);
+                context.rectangle(0.0, 0.0, width, height);
                 context.new_sub_path();
-                context.arc(160.0, 160.0, 160.0, 0.0, std::f64::consts::TAU);
+                context.arc(
+                    width / 2.0,
+                    height / 2.0,
+                    width.min(height) / 2.0,
+                    0.0,
+                    std::f64::consts::TAU,
+                );
                 let _ = context.fill();
                 let _ = context.restore();
             }
@@ -187,7 +264,7 @@ pub fn attach(
         screen,
         output,
         input,
-        camera.map(|(feed, _)| feed.placement.clone()),
+        camera.map(|(feed, _)| feed.clone()),
     )
 }
 
@@ -196,7 +273,7 @@ fn attach_inputs(
     screen: &gst::Element,
     output: &gst::Element,
     camera: Option<(gst::Bin, u32)>,
-    placement: Option<std::sync::Arc<std::sync::Mutex<(f64, f64, f64)>>>,
+    feed: Option<CameraFeed>,
 ) -> Result<()> {
     let compositor = gst::ElementFactory::make("compositor")
         .name("quickcast-compositor")
@@ -290,18 +367,19 @@ fn attach_inputs(
                         pad.set_property("height", height);
                     }
                 }
-                if let (Some(placement), Some((overlay_pad, _))) = (&placement, &overlay)
+                if let (Some(feed), Some((overlay_pad, _))) = (&feed, &overlay)
                     && let Some(caps) = pad.current_caps()
                     && let Some(s) = caps.structure(0)
                     && let (Ok(w), Ok(h)) = (s.get::<i32>("width"), s.get::<i32>("height"))
                 {
-                    let (x, y, fraction) = *placement.lock().unwrap();
+                    let (x, y, fraction) = *feed.placement.lock().unwrap();
                     let width = ((f64::from(w) * fraction) as i32).max(2).min(w).min(h);
                     let height = width;
                     overlay_pad.set_property("xpos", (f64::from(w - width) * x) as i32);
                     overlay_pad.set_property("ypos", (f64::from(h - height) * y) as i32);
                     overlay_pad.set_property("width", width);
                     overlay_pad.set_property("height", height);
+                    feed.set_recording_size(width);
                 }
                 gst::PadProbeReturn::Ok
             },
@@ -312,6 +390,13 @@ fn attach_inputs(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn picture_size_follows_the_overlay_within_limits() {
+        assert_eq!(picture_size(0), 160);
+        assert_eq!(picture_size(385), 384);
+        assert_eq!(picture_size(4000), 960);
+    }
 
     /// A directory under the shared temp dir that this process has just
     /// created for itself. A fixed name could be made first by another local
