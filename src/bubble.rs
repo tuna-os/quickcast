@@ -10,6 +10,9 @@ use crate::camera::CameraFeed;
 /// value, not UI text: do not pass it through gettext.
 pub const WINDOW_TITLE: &str = "Quickcast Webcam";
 
+/// Default square dimension of the floating webcam bubble in pixels.
+pub const DEFAULT_SIZE: i32 = 240;
+
 #[derive(Debug)]
 pub struct Bubble {
     pub window: gtk::Window,
@@ -19,11 +22,15 @@ pub struct Bubble {
 }
 
 impl Bubble {
-    pub fn new(device: &str, corner: u32) -> Result<Self> {
-        Self::from_source(&crate::camera::source(device)?, corner)
+    pub fn new(device: &str, corner: u32, size: i32) -> Result<Self> {
+        Self::from_source_with_size(&crate::camera::source(device)?, corner, size)
     }
 
     pub(crate) fn from_source(camera: &gst::Bin, corner: u32) -> Result<Self> {
+        Self::from_source_with_size(camera, corner, DEFAULT_SIZE)
+    }
+
+    pub(crate) fn from_source_with_size(camera: &gst::Bin, corner: u32, size: i32) -> Result<Self> {
         let pipeline = gst::Pipeline::new();
         let tee = gst::ElementFactory::make("tee").build()?;
         let preview_queue = gst::ElementFactory::make("queue").build()?;
@@ -69,12 +76,14 @@ impl Bubble {
         picture.set_can_shrink(true);
         let handle = gtk::WindowHandle::new();
         handle.set_child(Some(&picture));
+        let size = size.max(1);
         let window = gtk::Window::builder()
             .application(&crate::Application::get())
             .title(WINDOW_TITLE)
             .decorated(false)
-            .default_width(240)
-            .default_height(240)
+            .resizable(false)
+            .default_width(size)
+            .default_height(size)
             .child(&handle)
             .build();
         window.add_css_class("quickcast-bubble");

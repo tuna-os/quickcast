@@ -276,6 +276,14 @@ impl Window {
             .bind_camera_corner(&*imp.corner_dropdown, "selected")
             .build();
 
+        imp.corner_dropdown.connect_selected_notify(clone!(
+            #[weak(rename_to = obj)]
+            self,
+            move |dropdown| {
+                obj.update_bubble_corner(dropdown.selected());
+            }
+        ));
+
         imp.size_dropdown.connect_selected_notify(clone!(
             #[weak(rename_to = obj)]
             self,
@@ -334,11 +342,23 @@ impl Window {
         imp.cameras.replace(cameras);
     }
 
+    fn selected_bubble_size(&self) -> i32 {
+        [160, 240, 320][self.imp().size_dropdown.selected().min(2) as usize]
+    }
+
     fn update_bubble_size(&self) {
-        let imp = self.imp();
-        if let Some(bubble) = imp.bubble.borrow().as_ref() {
-            let width = [160, 240, 320][imp.size_dropdown.selected().min(2) as usize];
+        let width = self.selected_bubble_size();
+        if let Some(bubble) = self.imp().bubble.borrow().as_ref() {
             bubble.window.set_default_size(width, width);
+        }
+    }
+
+    fn update_bubble_corner(&self, corner: u32) {
+        if let Some(bubble) = self.imp().bubble.borrow().as_ref() {
+            let width = bubble.feed.placement.lock().unwrap().2;
+            bubble
+                .feed
+                .place(f64::from(corner % 2), f64::from(corner / 2), width);
         }
     }
 
@@ -352,7 +372,8 @@ impl Window {
         if !settings.record_camera() {
             return;
         }
-        match crate::bubble::Bubble::new(&settings.camera_device(), settings.camera_corner()) {
+        let size = self.selected_bubble_size();
+        match crate::bubble::Bubble::new(&settings.camera_device(), settings.camera_corner(), size) {
             Ok(bubble) => {
                 bubble.window.connect_close_request(clone!(
                     #[weak(rename_to = obj)]
