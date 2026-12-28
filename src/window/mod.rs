@@ -373,7 +373,8 @@ impl Window {
             return;
         }
         let size = self.selected_bubble_size();
-        match crate::bubble::Bubble::new(&settings.camera_device(), settings.camera_corner(), size) {
+        match crate::bubble::Bubble::new(&settings.camera_device(), settings.camera_corner(), size)
+        {
             Ok(bubble) => {
                 bubble.window.connect_close_request(clone!(
                     #[weak(rename_to = obj)]

@@ -10,6 +10,7 @@ use crate::camera::CameraFeed;
 /// value, not UI text: do not pass it through gettext.
 pub const WINDOW_TITLE: &str = "Quickcast Webcam";
 
+#[cfg(test)]
 /// Default square dimension of the floating webcam bubble in pixels.
 pub const DEFAULT_SIZE: i32 = 240;
 
@@ -26,6 +27,7 @@ impl Bubble {
         Self::from_source_with_size(&crate::camera::source(device)?, corner, size)
     }
 
+    #[cfg(test)]
     pub(crate) fn from_source(camera: &gst::Bin, corner: u32) -> Result<Self> {
         Self::from_source_with_size(camera, corner, DEFAULT_SIZE)
     }
