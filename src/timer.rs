@@ -75,7 +75,7 @@ impl Inner {
             .map_or(Duration::ZERO, |instant| instant.elapsed())
             .as_secs();
 
-        self.duration.as_secs() - elapsed_secs
+        self.duration.as_secs().saturating_sub(elapsed_secs)
     }
 
     fn is_terminated(&self) -> bool {
@@ -228,6 +228,21 @@ mod tests {
         let timer = Timer::new(Duration::ZERO, |_| {});
 
         assert!(timer.clone().now_or_never().unwrap().is_ok());
+        assert!(matches!(timer.inner.state.get(), State::Done));
+        assert_eq!(timer.inner.secs_left(), 0);
+    }
+
+    #[gtk::test]
+    fn late_tick() {
+        let timer = Timer::new(Duration::from_secs(1), |_| {});
+        // Poll a clone by reference, as dropping any clone cancels the timer.
+        let mut polled = timer.clone();
+        assert!((&mut polled).now_or_never().is_none());
+
+        // Stall the main loop until both sources are overdue by more than a second.
+        std::thread::sleep(Duration::from_millis(2100));
+        while glib::MainContext::default().iteration(false) {}
+
         assert!(matches!(timer.inner.state.get(), State::Done));
         assert_eq!(timer.inner.secs_left(), 0);
     }
