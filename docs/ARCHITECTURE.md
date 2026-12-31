@@ -112,7 +112,8 @@ private channels between them.
   and `bubble-position`, which takes `(x, y, width)` as relative values.
 - **App to extension.** The extension does not get messages from the app. It reads
   its own GSettings schema (`org.gnome.shell.extensions.quickcast`), which stores the
-  bubble's relative position and size.
+  bubble's size and its position relative to the monitor's work area
+  (`extension/geometry.js`; `bubble-position` sends it relative to the whole monitor).
 - **Bubble tracking.** The extension watches for a window with the Quickcast
   application ID and the title `Quickcast Webcam`. It keeps the window above others
   and across workspaces, places it from the saved settings, and on each move or resize

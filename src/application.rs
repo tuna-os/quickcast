@@ -304,6 +304,7 @@ mod tests {
     use super::*;
 
     const EXTENSION: &str = include_str!("../extension/extension.js");
+    const INSTALL_EXTENSION: &str = include_str!("../scripts/install-extension.sh");
     const SHORTCUT: &str = include_str!("../scripts/install-shortcut.py");
     const SCHEMA: &str = include_str!("../data/io.github.seadve.Kooha.gschema.xml.in");
 
@@ -322,6 +323,17 @@ mod tests {
             SCHEMA.contains(&format!("name=\"{RESTORE_TOKEN_KEY}\"")),
             "the settings schema has no key named {RESTORE_TOKEN_KEY}"
         );
+    }
+
+    #[test]
+    fn packed_extension_has_every_imported_module() {
+        for import in EXTENSION.split("from './").skip(1) {
+            let module = import.split('\'').next().unwrap();
+            assert!(
+                INSTALL_EXTENSION.contains(&format!("--extra-source={module} ")),
+                "scripts/install-extension.sh does not pack {module}"
+            );
+        }
     }
 
     #[test]

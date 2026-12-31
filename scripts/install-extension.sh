@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-gnome-extensions pack --force --out-dir=build-aux extension
+gnome-extensions pack --force --out-dir=build-aux \
+    --extra-source=geometry.js extension
 gnome-extensions install --force build-aux/quickcast@tunaos.org.shell-extension.zip
 if gnome-extensions enable quickcast@tunaos.org; then
     gnome-extensions info quickcast@tunaos.org
