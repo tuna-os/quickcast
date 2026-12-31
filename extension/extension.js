@@ -4,6 +4,7 @@ import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import {bubblePosition, restoreFrame, savedPosition} from './geometry.js';
 
 export default class QuickcastDesktop extends Extension {
     enable() {
@@ -47,14 +48,12 @@ export default class QuickcastDesktop extends Extension {
             return true;
         window.make_above();
         window.stick();
-        const monitor = window.get_monitor();
-        const area = global.workspace_manager.get_active_workspace().get_work_area_for_monitor(monitor);
-        const width = Math.min(this._settings.get_int('width'), area.width, area.height);
-        const height = width;
-        window.move_resize_frame(false,
-            area.x + Math.round(this._settings.get_double('x') * (area.width - width)),
-            area.y + Math.round(this._settings.get_double('y') * (area.height - height)),
-            width, height);
+        const frame = restoreFrame({
+            x: this._settings.get_double('x'),
+            y: this._settings.get_double('y'),
+            width: this._settings.get_int('width'),
+        }, this._workArea(window));
+        window.move_resize_frame(false, frame.x, frame.y, frame.width, frame.height);
         const changed = () => this._update(window);
         const signals = [window.connect('position-changed', changed), window.connect('size-changed', changed)];
         signals.push(window.connect('unmanaged', () => {
@@ -65,19 +64,22 @@ export default class QuickcastDesktop extends Extension {
         return true;
     }
 
+    _workArea(window) {
+        return global.workspace_manager.get_active_workspace().get_work_area_for_monitor(window.get_monitor());
+    }
+
     _update(window) {
         const frame = window.get_frame_rect();
-        const area = Main.layoutManager.monitors[window.get_monitor()];
-        if (!area || frame.width <= 0 || frame.height <= 0)
+        const monitor = Main.layoutManager.monitors[window.get_monitor()];
+        if (!monitor || frame.width <= 0 || frame.height <= 0)
             return;
-        const clamp = value => Math.max(0, Math.min(1, value));
-        const x = clamp((frame.x - area.x) / Math.max(1, area.width - frame.width));
-        const y = clamp((frame.y - area.y) / Math.max(1, area.height - frame.height));
+        const {x, y} = savedPosition(frame, this._workArea(window));
         this._settings.set_double('x', x);
         this._settings.set_double('y', y);
         this._settings.set_int('width', frame.width);
         this._settings.set_int('height', frame.height);
-        this._activate('bubble-position', [new GLib.Variant('(ddd)', [x, y, frame.width / area.width])]);
+        const bubble = bubblePosition(frame, monitor);
+        this._activate('bubble-position', [new GLib.Variant('(ddd)', [bubble.x, bubble.y, bubble.width])]);
     }
 
     disable() {

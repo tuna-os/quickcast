@@ -61,6 +61,13 @@ subdir('data')
 subdir('po')
 subdir('src')
 
+# The GNOME SDK ships gjs, which GNOME Shell uses to run the extension.
+test(
+  'extension-geometry',
+  find_program('gjs', required: true),
+  args: ['-m', meson.project_source_root() / 'tests' / 'extension-geometry.js'],
+)
+
 gnome.post_install(
   gtk_update_icon_cache: true,
   glib_compile_schemas: true,
