@@ -271,6 +271,14 @@ impl Recording {
         // FIXME Maybe it is needed to verify if we received the same
         // eos event by checking its seqnum in the bus?
         pipeline.send_event(gst::event::Eos::new());
+
+        // A paused sink blocks in preroll, so the EOS would never reach the bus.
+        // Also covers a `pause()` whose state change is not yet handled.
+        if matches!(state, RecordingState::Recording | RecordingState::Paused)
+            && let Err(err) = pipeline.set_state(gst::State::Playing)
+        {
+            tracing::warn!("Failed to resume pipeline to drain it: {:?}", err);
+        }
     }
 
     pub fn cancel(&self) {

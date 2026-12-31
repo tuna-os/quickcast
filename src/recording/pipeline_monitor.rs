@@ -187,6 +187,12 @@ fn handle_bus_message(recording: &Recording, message: &gst::Message) -> glib::Co
                 new_state,
             );
 
+            // Draining a paused pipeline sets it to playing, which must not
+            // leave the flushing state.
+            if matches!(recording.state(), RecordingState::Flushing { .. }) {
+                return glib::ControlFlow::Continue;
+            }
+
             let state = match new_state {
                 gst::State::Paused => RecordingState::Paused,
                 gst::State::Playing => RecordingState::Recording,
