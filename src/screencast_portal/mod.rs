@@ -62,7 +62,7 @@ impl Proxy {
             screencast_request_call(&self.0, &handle_token, "CreateSession", &(session_options,))
                 .await?;
 
-        tracing::trace!(?response, "Created screencast session");
+        tracing::trace!("Created screencast session");
 
         // FIXME this must be an ObjectPath not a String
         let session_handle = response.get_flatten::<String>("session_handle")?;
@@ -138,7 +138,7 @@ impl Session {
         .await?;
         debug_assert!(response.is_empty());
 
-        tracing::trace!(?response, "Selected sources");
+        tracing::trace!("Selected sources");
 
         Ok(())
     }
@@ -185,7 +185,7 @@ impl Session {
             .await?;
         let fd_list = fd_list.context("No given fd list")?;
 
-        tracing::trace!(%response, fd_list = ?fd_list.peek_fds(), "Opened pipe wire remote");
+        tracing::trace!(fd_list = ?fd_list.peek_fds(), "Opened pipe wire remote");
 
         let (fd_index,) = variant_get::<(Handle,)>(&response)?;
 
@@ -216,7 +216,7 @@ impl Session {
             .context("Failed to invoke Close on the session")?;
         debug_assert!(variant_get::<()>(&response).is_ok());
 
-        tracing::trace!(%response, "Closed screencast session");
+        tracing::trace!("Closed screencast session");
 
         Ok(())
     }
@@ -372,6 +372,15 @@ mod tests {
             "Expected type `u`; got `s` with value `'foo'`",
             err.to_string()
         );
+    }
+
+    /// AGENTS.md: portal responses are never logged.
+    #[test]
+    fn logs_have_no_response_values() {
+        let (code, _) = include_str!("mod.rs").split_once("#[cfg(test)]").unwrap();
+
+        assert!(!code.contains("?response"));
+        assert!(!code.contains("%response"));
     }
 
     #[test]
