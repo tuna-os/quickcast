@@ -69,6 +69,11 @@ impl StaticVariantType for VariantDict {
 
 impl FromVariant for VariantDict {
     fn from_variant(value: &glib::Variant) -> Option<Self> {
+        // `HashMap::from_variant` panics on containers which are not dictionaries.
+        if value.type_() != glib::VariantTy::VARDICT {
+            return None;
+        }
+
         Some(Self(value.get::<HashMap<String, glib::Variant>>()?))
     }
 }
@@ -171,6 +176,15 @@ mod tests {
         let var = glib::Variant::parse(None, "{'test': <'value'>}").unwrap();
         let var_dict = VariantDict::from_variant(&var).unwrap();
         assert_eq!(var_dict.get_flatten::<String>("test").unwrap(), "value");
+    }
+
+    #[test]
+    fn from_variant_not_a_vardict() {
+        // Containers which are not `a{sv}`, as a malformed response may hold.
+        for text in ["(uint32 14, 'a')", "['a']", "{'a': 'b'}"] {
+            let var = glib::Variant::parse(None, text).unwrap();
+            assert!(VariantDict::from_variant(&var).is_none(), "{text}");
+        }
     }
 
     #[test]
