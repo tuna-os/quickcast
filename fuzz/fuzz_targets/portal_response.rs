@@ -14,7 +14,7 @@ mod variant_dict;
 
 use gtk::glib::{self, prelude::*};
 use libfuzzer_sys::{arbitrary, fuzz_target};
-use std::collections::HashMap;
+use std::{borrow::Cow, collections::HashMap};
 
 use self::{
     types::{SourceType, Stream},
@@ -59,7 +59,16 @@ impl Value<'_> {
     }
 }
 
-const TYPES: [&str; 4] = ["(ua{sv})", "a{sv}", "(ua{sv})", "v"];
+/// The types serialized data is read as.
+fn serialized_types() -> [Cow<'static, glib::VariantTy>; 4] {
+    [
+        // Also the type of the `(response, results)` tuple.
+        Stream::static_variant_type(),
+        VariantDict::static_variant_type(),
+        Vec::<Stream>::static_variant_type(),
+        glib::Variant::static_variant_type(),
+    ]
+}
 
 /// Decodes `variant` the ways the application decodes a portal response.
 fn decode(variant: &glib::Variant) {
@@ -83,8 +92,8 @@ fn decode(variant: &glib::Variant) {
 fuzz_target!(|input: Input| {
     match input {
         Input::Serialized { type_index, data } => {
-            let type_ = TYPES[usize::from(type_index) % TYPES.len()];
-            let type_ = glib::VariantTy::new(type_).unwrap();
+            let types = serialized_types();
+            let type_ = &types[usize::from(type_index) % types.len()];
             // An owned copy, because GLib requires aligned data and `data` starts
             // at an arbitrary offset in the fuzzer's input.
             #[allow(clippy::unnecessary_to_owned)]
@@ -92,7 +101,10 @@ fuzz_target!(|input: Input| {
             decode(&variant);
 
             // `v` carries its own type, so this reaches arbitrary ones.
-            if let Some(inner) = variant.as_variant() {
+            // `as_variant` does not check the type itself.
+            if variant.type_() == glib::VariantTy::VARIANT
+                && let Some(inner) = variant.as_variant()
+            {
                 decode(&inner);
             }
         }
