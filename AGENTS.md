@@ -42,6 +42,10 @@ It also runs `./scripts/test-unreleased-fixes.py`, which tests the scheduled
 The Meson tests defined in `src/meson.build` are `cargo-test`, `cargo-fmt`,
 `cargo-clippy` and `cargo-clippy-temp-dir`.
 
+The portal response decoders have a fuzz target in `fuzz/`, a local check that
+needs a nightly toolchain and `cargo-fuzz`:
+`cargo +nightly fuzz run portal_response -- -max_total_time=60`.
+
 Mutation testing of `src/pipeline.rs` is a local check, not a CI job. Its setup and
 command are in `.cargo/mutants.toml`.
 
