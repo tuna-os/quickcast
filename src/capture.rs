@@ -253,6 +253,56 @@ mod test {
     }
 
     #[test]
+    fn multiple_streams_with_sizes_create_compositor_bin() {
+        gst::init().unwrap();
+
+        let bin = make_videosrc_bin(
+            0,
+            &[
+                CaptureStream {
+                    node_id: 1,
+                    size: Some((1920, 1080)),
+                    is_window: false,
+                },
+                CaptureStream {
+                    node_id: 2,
+                    size: Some((1280, 720)),
+                    is_window: false,
+                },
+            ],
+            gst::Fraction::new(30, 1),
+        )
+        .unwrap();
+
+        let compositor = bin
+            .iterate_elements()
+            .find(|element| {
+                element
+                    .factory()
+                    .is_some_and(|factory| factory.name() == "compositor")
+            })
+            .unwrap();
+
+        assert_eq!(compositor.sink_pads().len(), 2);
+        assert_eq!(
+            compositor
+                .static_pad("sink_0")
+                .unwrap()
+                .property::<i32>("xpos"),
+            0
+        );
+        assert_eq!(
+            compositor
+                .static_pad("sink_1")
+                .unwrap()
+                .property::<i32>("xpos"),
+            1920
+        );
+        let src_pad = bin.static_pad("src").unwrap();
+        assert!(src_pad.is::<gst::GhostPad>());
+    }
+
+    #[test]
     fn crop_scales_selection_from_widget_to_stream_pixels() {
         // The 1920x1080 stream is drawn at half size, offset by (10, 20).
         let paintable_rect = Rect::new(10.0, 20.0, 960.0, 540.0);
