@@ -136,6 +136,18 @@ pub fn make_videosrc_bin(
     streams: &[CaptureStream],
     framerate: gst::Fraction,
 ) -> Result<gst::Bin> {
+    make_videosrc_bin_with_source(fd, streams, framerate, make_pipewiresrc)
+}
+
+fn make_videosrc_bin_with_source<F>(
+    fd: RawFd,
+    streams: &[CaptureStream],
+    framerate: gst::Fraction,
+    mut make_source: F,
+) -> Result<gst::Bin>
+where
+    F: FnMut(RawFd, &str) -> Result<gst::Element>,
+{
     // TODO Create a bin that hotswaps compositor depending whether gl is supported or not.
 
     let bin = gst::Bin::builder().name("kooha-pipewiresrc-bin").build();
@@ -157,13 +169,15 @@ pub fn make_videosrc_bin(
     match streams {
         [] => bail!("No streams provided"),
         [stream] => {
-            let pipewiresrc = make_pipewiresrc(fd, &stream.node_id.to_string())?;
+            let pipewiresrc = make_source(fd, &stream.node_id.to_string())?;
             let videoflip = make_videoflip()?;
             bin.add_many([&pipewiresrc, &videoflip])?;
             gst::Element::link_many([&pipewiresrc, &videoflip, &videorate])?;
         }
         streams => {
-            let compositor = gst::ElementFactory::make("compositor").build()?;
+            let compositor = gst::ElementFactory::make("compositor")
+                .name("compositor")
+                .build()?;
             bin.add(&compositor)?;
             compositor.link(&videorate)?;
 
@@ -175,7 +189,7 @@ pub fn make_videosrc_bin(
                     format!("Stream {} has no size, cannot place it", stream.node_id)
                 })?;
 
-                let pipewiresrc = make_pipewiresrc(fd, &stream.node_id.to_string())?;
+                let pipewiresrc = make_source(fd, &stream.node_id.to_string())?;
                 let videoflip = make_videoflip()?;
                 bin.add_many([&pipewiresrc, &videoflip])?;
                 pipewiresrc.link(&videoflip)?;
@@ -250,6 +264,69 @@ mod test {
         .unwrap_err();
 
         assert_eq!(err.to_string(), "Stream 1 has no size, cannot place it");
+    }
+
+    fn make_test_videosrc_bin(streams: &[CaptureStream]) -> gst::Bin {
+        make_videosrc_bin_with_source(0, streams, gst::Fraction::new(30, 1), |_, _| {
+            Ok(gst::ElementFactory::make("videotestsrc").build()?)
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn multiple_streams_create_a_bin_with_a_src_pad() {
+        gst::init().unwrap();
+
+        let bin = make_test_videosrc_bin(&[
+            CaptureStream {
+                node_id: 1,
+                size: Some((640, 480)),
+                is_window: false,
+            },
+            CaptureStream {
+                node_id: 2,
+                size: Some((800, 600)),
+                is_window: false,
+            },
+        ]);
+
+        assert!(bin.static_pad("src").is_some());
+    }
+
+    #[test]
+    fn multiple_streams_reach_compositor_at_accumulated_x_positions() {
+        gst::init().unwrap();
+
+        let bin = make_test_videosrc_bin(&[
+            CaptureStream {
+                node_id: 1,
+                size: Some((640, 480)),
+                is_window: false,
+            },
+            CaptureStream {
+                node_id: 2,
+                size: Some((800, 600)),
+                is_window: false,
+            },
+        ]);
+
+        let compositor = bin.by_name("compositor").unwrap();
+        let mut sink_pads: Vec<_> = compositor
+            .pads()
+            .into_iter()
+            .filter(|pad| pad.direction() == gst::PadDirection::Sink)
+            .collect();
+        sink_pads.sort_by_key(|pad| pad.property::<i32>("xpos"));
+
+        assert_eq!(sink_pads.len(), 2);
+        assert!(sink_pads.iter().all(|pad| pad.is_linked()));
+        assert_eq!(
+            sink_pads
+                .iter()
+                .map(|pad| pad.property::<i32>("xpos"))
+                .collect::<Vec<_>>(),
+            [0, 640]
+        );
     }
 
     #[test]
