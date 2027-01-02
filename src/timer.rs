@@ -137,42 +137,45 @@ impl Future for Timer {
         let waker = cx.waker().clone();
         self.inner.waker.replace(Some(waker));
 
-        self.inner
-            .secs_left_changed_source_id
-            .replace(Some(glib::timeout_add_local(
-                SECS_LEFT_UPDATE_INTERVAL,
-                clone!(
-                    #[weak(rename_to = inner)]
-                    self.inner,
-                    #[upgrade_or_panic]
-                    move || {
-                        (inner.secs_left_changed_cb)(inner.secs_left());
-                        glib::ControlFlow::Continue
-                    }
-                ),
-            )));
-
-        self.inner
-            .source_id
-            .replace(Some(glib::timeout_add_local_once(
-                self.inner.duration,
-                clone!(
-                    #[weak(rename_to = inner)]
-                    self.inner,
-                    move || {
-                        inner.state.set(State::Done);
-
-                        if let Some(source_id) = inner.secs_left_changed_source_id.take() {
-                            source_id.remove();
+        if self.inner.source_id.borrow().is_none() {
+            self.inner
+                .secs_left_changed_source_id
+                .replace(Some(glib::timeout_add_local(
+                    SECS_LEFT_UPDATE_INTERVAL,
+                    clone!(
+                        #[weak(rename_to = inner)]
+                        self.inner,
+                        #[upgrade_or_panic]
+                        move || {
+                            (inner.secs_left_changed_cb)(inner.secs_left());
+                            glib::ControlFlow::Continue
                         }
+                    ),
+                )));
 
-                        if let Some(waker) = inner.waker.take() {
-                            waker.wake();
+            self.inner
+                .source_id
+                .replace(Some(glib::timeout_add_local_once(
+                    self.inner.duration,
+                    clone!(
+                        #[weak(rename_to = inner)]
+                        self.inner,
+                        move || {
+                            inner.state.set(State::Done);
+
+                            if let Some(source_id) = inner.secs_left_changed_source_id.take() {
+                                source_id.remove();
+                            }
+
+                            if let Some(waker) = inner.waker.take() {
+                                waker.wake();
+                            }
                         }
-                    }
-                ),
-            )));
-        self.inner.instant.set(Some(Instant::now()));
+                    ),
+                )));
+            self.inner.instant.set(Some(Instant::now()));
+        }
+
         (self.inner.secs_left_changed_cb)(self.inner.secs_left());
 
         self.inner.state.get().to_poll()
@@ -245,5 +248,46 @@ mod tests {
 
         assert!(matches!(timer.inner.state.get(), State::Done));
         assert_eq!(timer.inner.secs_left(), 0);
+    }
+
+    #[gtk::test]
+    fn repoll_does_not_restart_countdown() {
+        let secs_left = Rc::new(RefCell::new(Vec::new()));
+        let callback_values = Rc::clone(&secs_left);
+        let timer = Timer::new(Duration::from_secs(3), move |secs| {
+            callback_values.borrow_mut().push(secs);
+        });
+        let mut polled = timer.clone();
+        assert!((&mut polled).now_or_never().is_none());
+
+        std::thread::sleep(Duration::from_millis(1100));
+        while glib::MainContext::default().iteration(false) {}
+
+        assert!((&mut polled).now_or_never().is_none());
+        assert_eq!(secs_left.borrow().last(), Some(&2));
+
+        std::thread::sleep(Duration::from_millis(2100));
+        while glib::MainContext::default().iteration(false) {}
+
+        assert!(matches!(timer.inner.state.get(), State::Done));
+    }
+
+    #[gtk::test]
+    async fn repoll_then_cancel_stays_cancelled() {
+        let timer = Timer::new(Duration::from_secs(2), |_| {});
+        let mut polled = timer.clone();
+        assert!((&mut polled).now_or_never().is_none());
+
+        std::thread::sleep(Duration::from_millis(300));
+        while glib::MainContext::default().iteration(false) {}
+
+        assert!((&mut polled).now_or_never().is_none());
+        timer.cancel();
+
+        std::thread::sleep(Duration::from_millis(1900));
+        while glib::MainContext::default().iteration(false) {}
+
+        assert!(matches!(timer.inner.state.get(), State::Cancelled));
+        assert!(timer.clone().await.is_err());
     }
 }
